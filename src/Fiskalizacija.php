@@ -24,14 +24,18 @@ class Fiskalizacija
     private $privateKeyResource;
     private $publicCertificateData;
     private $signedInfoSignature;
+    private ?FiscalResponsePolicy $responsePolicy = null;
 
-    public function __construct($path, $pass, $security = 'SSL', $demo = false)
+    public function __construct($path, $pass, $security = 'SSL', $demo = false, array $trustedCisCertificates = [])
     {
         if ($demo == true) {
             $this->url = "https://cistest.apis-it.hr:8449/FiskalizacijaServiceTest";
         }
         $this->setCertificate($path, $pass);
         $this->security              = $security;
+        if ($trustedCisCertificates !== []) {
+            $this->setTrustedCisCertificates($trustedCisCertificates);
+        }
     }
 
     public function setCertificate($path, $pass)
@@ -189,10 +193,38 @@ class Fiskalizacija
         return $envelope->saveXML();
     }
 
+    /**
+     * Certifikati za XML potpis odgovora, ne TLS certifikati.
+     * Operator mora odabrati certifikate odgovarajućeg EDUC/PROD okruženja.
+     */
+    public function setTrustedCisCertificates(array $certificates): void
+    {
+        $policy = new FiscalResponsePolicy($certificates);
+        $policy->activeCertificates();
+        $this->responsePolicy = $policy;
+    }
+
+    protected function createSoapClient(): SoapClient
+    {
+        return new SoapClient($this->url, $this->security);
+    }
+
     public function sendSoap($payload)
     {
-        $client = new SoapClient($this->url, $this->security);
-        return $client->send($payload);
+        $context = FiscalResponsePolicy::requestContext($payload);
+        if (!array_key_exists('echo', $context)) {
+            if ($this->responsePolicy === null) {
+                throw new \RuntimeException('Nedostaju pouzdani CIS aplikacijski certifikati. Zahtjev nije poslan.');
+            }
+            $this->responsePolicy->activeCertificates();
+        }
+        $response = $this->createSoapClient()->send($payload);
+        if (array_key_exists('echo', $context)) {
+            FiscalResponsePolicy::authenticateEcho($response, $context['echo']);
+        } else {
+            $this->responsePolicy->authenticate($response, $context);
+        }
+        return $response;
     }
 
     public function parseResponse($response, $code = 4)
