@@ -1,4 +1,4 @@
-name: One-time official F2 contract acquisition
+name: One-time F2 XML contract installation
 on:
   push:
     branches:
@@ -8,63 +8,21 @@ on:
 permissions:
   contents: write
 jobs:
-  acquire:
+  install:
     if: github.repository == 'bren-wp/FiskalizacijaAPI' && github.ref == 'refs/heads/release/v1.0.0-brendigo-api'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch and inventory official archives without executing their contents
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import hashlib, json, pathlib, re, subprocess, tempfile, urllib.parse, zipfile
-          sources = [
-              ('efiskalizacija-2026-02-12', 175, '2026-02-12', 'eFiskalizacija Schema'),
-              ('eizvjestavanje-2026-02-12', 187, '2026-02-12', 'eIzvještavanje Schema'),
-              ('hr-cius-validator-2026-03-13', 197, '2026-03-13', 'Validator'),
-              ('ubl21-2026-04-15', 198, '2026-04-15', 'UBL2.1 eRačun'),
-          ]
-          target = pathlib.Path('resources/f2/source')
-          target.mkdir(parents=True, exist_ok=True)
-          manifest = {'status': 'source-acquisition-only', 'packages': []}
-          with tempfile.TemporaryDirectory() as tmp:
-              for name, id_, published, label in sources:
-                  url = 'https://porezna.gov.hr/fiskalizacija/api/dokumenti/'+str(id_)
-                  dest = pathlib.Path(tmp)/(name+'.zip')
-                  effective = subprocess.check_output(['curl','--fail','--silent','--show-error','--location','--max-redirs','3','--proto','=https','--proto-redir','=https','--tlsv1.2','--max-time','60','--max-filesize','25000000','--output',str(dest),'--write-out','%{url_effective}',url], text=True)
-                  parsed = urllib.parse.urlsplit(effective)
-                  if parsed.scheme != 'https' or parsed.hostname not in {'porezna.gov.hr','porezna-uprava.gov.hr','www.porezna-uprava.gov.hr'}:
-                      raise SystemExit('Unexpected source host: '+str(parsed.hostname))
-                  raw = dest.read_bytes()
-                  if not zipfile.is_zipfile(dest) or not 1 <= len(raw) <= 25_000_000:
-                      raise SystemExit('Not a bounded ZIP archive: '+name)
-                  with zipfile.ZipFile(dest) as archive:
-                      infos = archive.infolist()
-                      if not 1 <= len(infos) <= 5000 or sum(i.file_size for i in infos)>150_000_000:
-                          raise SystemExit('Archive size limit: '+name)
-                      seen = set()
-                      items = []
-                      for i in infos:
-                          p = pathlib.PurePosixPath(i.filename.replace('\\','/'))
-                          if p.is_absolute() or '..' in p.parts or re.match(r'^[A-Za-z]:',str(p)) or str(p).casefold() in seen or i.flag_bits & 1:
-                              raise SystemExit('Unsafe or duplicate archive path: '+name)
-                          seen.add(str(p).casefold())
-                          items.append({'path':i.filename,'bytes':i.file_size,'crc32':f'{i.CRC:08x}'})
-                      if archive.testzip() is not None:
-                          raise SystemExit('CRC validation failed: '+name)
-                  (target/dest.name).write_bytes(raw)
-                  manifest['packages'].append({'file':dest.name,'label':label,'published':published,'source':url,'effective_url':effective,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'entries':items})
-                  print(f'{name}: {len(raw)} bytes, {len(items)} entries, SHA256 {hashlib.sha256(raw).hexdigest()}')
-          (target/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-          PY
-      - name: Commit only official source archives and inventory
+      - run: python3 scripts/import_f2_contracts.py --install --verify
+      - name: Commit only verified original XML contracts
         shell: bash
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- resources/f2/source
-          git diff --cached --check
-          git commit -m 'Acquire official F2, eReporting, UBL and Croatian validator source archives'
+          printf '%s\n' 'resources/f2/contracts/** -text' >> .gitattributes
+          git add -- .gitattributes resources/f2/contracts resources/f2/contracts.json
+          python3 scripts/import_f2_contracts.py --verify
+          git diff --cached --check -- . ':!resources/f2/contracts/**'
+          git commit -m 'Install original F2 WSDL, XSD and Croatian Schematron contracts'
           git push origin HEAD:refs/heads/release/v1.0.0-brendigo-api
