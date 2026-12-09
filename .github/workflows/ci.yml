@@ -45,4 +45,5 @@ jobs:
       - name: Install local XSLT2 runtime
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends default-jre-headless libsaxonhe-java
       - run: vendor/bin/phpunit tests/HrSchematronTest.php
+      - run: vendor/bin/phpunit tests/UblDocumentBuilderTest.php
       - run: composer audit
