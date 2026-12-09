@@ -38,4 +38,6 @@ jobs:
           fi
       - run: vendor/bin/phpunit tests/F1ContractTest.php
       - run: vendor/bin/phpunit tests/ApiIdentityTest.php
+      - run: vendor/bin/phpunit tests/F1RequestSignerTest.php
+      - run: vendor/bin/phpunit tests/QRGeneratorTest.php
       - run: composer audit

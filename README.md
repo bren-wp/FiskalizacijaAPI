@@ -83,3 +83,7 @@ Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP tr
 ## Integracijski API
 
 `submitXml()` prihvaća XML dokument zahtjeva, validira ga prema službenoj XSD, dodaje SOAP omotnicu, potpisuje ne-Echo zahtjeve i koristi isključivo konfigurirani službeni CIS endpoint. `signAndSend()` koristi isti tok nakon serijalizacije PHP modela. Nisu potrebni korisnički portal, web sučelje ili baza podataka za pozivanje biblioteke.
+
+### Sigurno potpisivanje zahtjeva
+
+F1 potpis generira se unutar konačne SOAP omotnice s ispravnim XMLDSig namespaceom, RSA-SHA256 i ekskluzivnom kanonikalizacijom. Prije slanja provjerava se potpis nakon serijalizacije te službena XSD. Klijentski PKCS#12 učitava se isključivo iz čitljive lokalne datoteke (najviše 4 MiB), uz provjeru podudarnosti privatnog ključa, RSA najmanje 2048 bita i vremenske valjanosti. Neuspjela zamjena certifikata ne mijenja prethodnu konfiguraciju. Ne prihvaćaju se već potpisani zahtjevi, neispravni ili duplicirani identifikatori ni DTD. Ovaj F1 XMLDSig profil nije XAdES-B; opoziv certifikata i EDUC interoperabilnost ostaju zasebni uvjeti prihvatljivosti.
