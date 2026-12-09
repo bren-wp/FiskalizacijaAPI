@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+use Brendigo\Fiskalizacija\HrSchematronValidator;
+use Brendigo\Fiskalizacija\UblDocumentBuilder;
+use PHPUnit\Framework\TestCase;
+
+final class UblFiscalizationMapperTest extends TestCase
+{
+    private function data(): array
+    {
+        $party = ['oib'=>'11111111119','name'=>'CI test','street'=>'Test 1','city'=>'Zagreb','postalCode'=>'10000'];
+        return ['id'=>'TEST-1','profile'=>'P1','issueDate'=>'2026-12-09','issueTime'=>'12:00:00','dueDate'=>'2026-12-30',
+            'supplier'=>$party,'customer'=>$party,'operatorOib'=>'11111111119','operatorName'=>'CI test',
+            'iban'=>'HR1210010051863000160','originalId'=>'TEST-0','originalDate'=>'2026-12-01',
+            'lines'=>[
+                ['name'=>'Test & item','quantity'=>3,'unitPriceCents'=>101,'vatRate'=>25,'unitCode'=>'H87','kpd'=>'01.11.11'],
+                ['name'=>'Test 2','quantity'=>2,'unitPriceCents'=>199,'vatRate'=>13,'unitCode'=>'H87','kpd'=>'01.11.12'],
+            ]];
+    }
+
+    public function testIncomingAndOutgoingMappingWithRealSignature(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $builder=new UblDocumentBuilder($validator);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach (['I'=>$builder->buildInvoice($this->data()),'U'=>$builder->buildCreditNote($this->data())] as $direction=>$ubl) {
+            $soap=$mapper->prepare([$ubl],$direction,'mapping-'.$direction,false,$key,$pem);
+            \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($soap));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/eFiskalizacija');
+            self::assertSame($direction,$xp->evaluate('string(//f:vrstaERacuna)'));
+            self::assertSame('8.29',$xp->evaluate('string(//f:iznosSPdv)'));
+            self::assertSame('1.28',$xp->evaluate('string(//f:DokumentUkupanIznos/f:pdv)'));
+            self::assertSame(2,$xp->query('//f:StavkaERacuna')->length);
+            self::assertSame('01.11.11',$xp->evaluate('string((//f:identifikatorKlasifikacije)[1])'));
+        }
+    }
+}
