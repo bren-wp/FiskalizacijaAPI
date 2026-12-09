@@ -47,4 +47,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends default-jre-headless libsaxonhe-java
       - run: vendor/bin/phpunit tests/HrSchematronTest.php
       - run: vendor/bin/phpunit tests/UblDocumentBuilderTest.php
+      - run: vendor/bin/phpunit tests/F2XadesTest.php
       - run: composer audit
