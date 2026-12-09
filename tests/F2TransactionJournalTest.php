@@ -42,8 +42,8 @@ final class F2TransactionJournalTest extends TestCase
     public function testUnknownOutcomeSurvivesReconstruction(): void
     {
         $soap=$this->request();
-        (new F2ReplayJournal($this->path))->begin('EDUC','tx-1',$soap);
-        $journal=new F2ReplayJournal($this->path);
+        (new F2ReplayJournal($this->path,str_repeat('k',32)))->begin('EDUC','tx-1',$soap);
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
         self::assertSame(['state'=>'unknown','requestXml'=>$soap,'candidateResponseXml'=>null],$journal->recover('EDUC','tx-1'));
         $this->expectException(RuntimeException::class);
         $journal->begin('EDUC','tx-1',$soap);
@@ -57,14 +57,14 @@ final class F2TransactionJournalTest extends TestCase
         $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Zagreb')))->format('Y-m-d\TH:i:s').'.0000';
         $xml='<f:OvlastenjaFiskalizacijeOdgovor xmlns:f="'.$ns.'" f:id="response-1"><f:datumVrijemeSlanja>'.$now.'</f:datumVrijemeSlanja><f:ovlasteniOib>11111111119</f:ovlasteniOib></f:OvlastenjaFiskalizacijeOdgovor>';
         $response=\Brendigo\Fiskalizacija\F2XadesSigner::sign($xml,$key,$cert);
-        $journal=new F2ReplayJournal($this->path);
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
         $journal->begin('EDUC','tx-1',$soap);
         $journal->recordResponse('EDUC','tx-1',$response);
-        self::assertSame('unknown',(new F2ReplayJournal($this->path))->recover('EDUC','tx-1')['state']);
+        self::assertSame('unknown',(new F2ReplayJournal($this->path,str_repeat('k',32)))->recover('EDUC','tx-1')['state']);
         $client=new \Brendigo\Fiskalizacija\F2SoapClient(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$cert]),'EDUC',false,$journal);
         $result=$client->authenticateResponse($response,\Brendigo\Fiskalizacija\F2SoapClient::requestContext($soap));
         $journal->complete('EDUC','tx-1',$result);
-        $recovered=(new F2ReplayJournal($this->path))->recover('EDUC','tx-1');
+        $recovered=(new F2ReplayJournal($this->path,str_repeat('k',32)))->recover('EDUC','tx-1');
         self::assertSame('recorded',$recovered['state']);
         self::assertSame($soap,$recovered['requestXml']);
         self::assertSame($response,$recovered['responseXml']);
@@ -77,7 +77,7 @@ final class F2TransactionJournalTest extends TestCase
     {
         $soap=$this->request();
         $code='require $argv[1]; $xml=stream_get_contents(STDIN); '
-            .'(new \Brendigo\Fiskalizacija\F2ReplayJournal($argv[2]))->begin("EDUC","tx-1",$xml); '
+            .'(new \Brendigo\Fiskalizacija\F2ReplayJournal($argv[2],str_repeat(chr(107),32)))->begin("EDUC","tx-1",$xml); '
             .'echo "ready\n"; fflush(STDOUT); while (true) { sleep(1); }';
         $process=proc_open([PHP_BINARY,'-r',$code,dirname(__DIR__).'/vendor/autoload.php',$this->path],
             [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
@@ -101,7 +101,7 @@ final class F2TransactionJournalTest extends TestCase
             }
             proc_close($process);
         }
-        $journal=new F2ReplayJournal($this->path);
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
         self::assertSame('unknown',$journal->recover('EDUC','tx-1')['state']);
         self::assertSame($soap,$journal->recover('EDUC','tx-1')['requestXml']);
         $this->expectException(RuntimeException::class);
@@ -110,7 +110,7 @@ final class F2TransactionJournalTest extends TestCase
 
     public function testCorruptedRecordFailsClosed(): void
     {
-        $journal=new F2ReplayJournal($this->path);
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
         $journal->begin('EDUC','tx-1',$this->request());
         $files=glob($this->path.'/*/request.xml');
         self::assertCount(1,$files);
@@ -121,10 +121,66 @@ final class F2TransactionJournalTest extends TestCase
 
     public function testLegacyReservationIsPreserved(): void
     {
-        $journal=new F2ReplayJournal($this->path);
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
         $journal->claim('EDUC','request','tx-1');
         self::assertSame('unknown',$journal->recover('EDUC','tx-1')['state']);
         $this->expectException(RuntimeException::class);
         $journal->begin('EDUC','tx-1',$this->request());
+    }
+    public function testEncryptedRecordsDoNotExposeXmlAndWrongKeyFails(): void
+    {
+        $soap=$this->request();
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
+        $journal->begin('EDUC','tx-1',$soap);
+        $files=glob($this->path.'/*/request.xml');
+        self::assertCount(1,$files);
+        $raw=file_get_contents($files[0]);
+        self::assertStringNotContainsString('OvlastenjaFiskalizacijeZahtjev',$raw);
+        self::assertStringNotContainsString($soap,$raw);
+        self::assertSame($soap,$journal->recover('EDUC','tx-1')['requestXml']);
+        $this->expectException(RuntimeException::class);
+        (new F2ReplayJournal($this->path,str_repeat('x',32)))->recover('EDUC','tx-1');
+    }
+
+    public function testCiphertextCannotBeCopiedToDifferentRecord(): void
+    {
+        $soap=$this->request();
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
+        $journal->begin('EDUC','tx-1',$soap);
+        $file=glob($this->path.'/*/request.xml')[0];
+        copy($file,dirname($file).'/response.xml');
+        $this->expectException(RuntimeException::class);
+        $journal->recover('EDUC','tx-1');
+    }
+
+    public function testMissingKeyDoesNotReserveRequest(): void
+    {
+        $journal=new F2ReplayJournal($this->path);
+        try {
+            $journal->begin('EDUC','tx-1',$this->request());
+            self::fail('Mora zahtijevati ključ.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('ključ šifriranja',$e->getMessage());
+        }
+        self::assertSame(['state'=>'not-found'],$journal->recover('EDUC','tx-1'));
+    }
+
+    public function testLegacyPlaintextRecoveryRequiresExplicitReadOnlyMode(): void
+    {
+        $soap=$this->request();
+        $journal=new F2ReplayJournal($this->path);
+        $journal->claim('EDUC','request','tx-1');
+        $directory=glob($this->path.'/*')[0];
+        file_put_contents($directory.'/request.xml',hash('sha256',$soap)."\n".$soap);
+        $legacy=new F2ReplayJournal($this->path,null,true);
+        self::assertSame($soap,$legacy->recover('EDUC','tx-1')['requestXml']);
+        try {
+            $legacy->claim('EDUC','request','other');
+            self::fail('Oporavak mora biti read-only.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('samo za oporavak',$e->getMessage());
+        }
+        $this->expectException(RuntimeException::class);
+        (new F2ReplayJournal($this->path,str_repeat('k',32)))->recover('EDUC','tx-1');
     }
 }
