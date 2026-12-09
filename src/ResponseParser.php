@@ -4,14 +4,15 @@ use DOMDocument;
 use DOMXPath;
 use Exception;
 
-class ResponseParser
+final class ResponseParser
 {
     private $document;
     private $xpath;
+    private bool $authenticated = false;
 
     public function __construct($response)
     {
-        if (!is_string($response) || strlen($response) > 4 * 1024 * 1024) {
+        if (!is_string($response) || $response === '' || strlen($response) > 4 * 1024 * 1024) {
             throw new Exception('Neispravna veličina SOAP odgovora.');
         }
         $this->document = new DOMDocument();
@@ -33,7 +34,7 @@ class ResponseParser
 
     /**
      * Vraća JIR tek nakon provjere potpisa i korelacije s poslanim zahtjevom.
-     * getJir() ostaje naslijeđeni parser i ne potvrđuje autentičnost.
+     * Eksplicitna provjera ključa; za vremensku valjanost certifikata koristite authenticate().
      */
     public function getVerifiedJir(string $trustedPem, string $expectedMessageId): string
     {
@@ -52,17 +53,32 @@ class ResponseParser
         if ($ids->length !== 1 || !hash_equals($expectedMessageId, $ids->item(0)->textContent)) {
             throw new Exception('Fiskalni odgovor ne odgovara poslanom zahtjevu.');
         }
-        return $snapshot->getJir();
+        return $snapshot->extractJir();
+    }
+
+    public function authenticate(FiscalResponsePolicy $policy, array $context): void
+    {
+        $this->authenticated = false;
+        $policy->authenticate($this, $context);
+        $this->authenticated = true;
     }
 
     public function getJir()
+    {
+        if (!$this->authenticated) {
+            throw new Exception('JIR nije autentificiran.');
+        }
+        return $this->extractJir();
+    }
+
+    private function extractJir(): string
     {
         $query   = '/soap:Envelope/soap:Body/tns:RacunOdgovor/tns:Jir';
         $entries = $this->xpath->query($query);
         if ($this->xpath->query('/soap:Envelope/soap:Body/tns:RacunOdgovor/tns:Greske')->length !== 0) {
             throw new Exception('Fiskalizacijski odgovor sadrži greške.');
         }
-        if ($entries->length === 1 && preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $entries->item(0)->nodeValue)) {
+        if ($entries->length === 1 && $entries->item(0)->childElementCount === 0 && preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $entries->item(0)->nodeValue)) {
             return $entries->item(0)->nodeValue;
         }
         throw new Exception('U odgovoru nije pronađen valjan JIR.');
@@ -71,8 +87,7 @@ class ResponseParser
     public function body()
     {
         // Query for the SOAP body
-        $query   = '/soap:Envelope/soap:Body/*';
-        $entries = $this->xpath->query($query);
+        $entries = $this->query('/soap:Envelope/soap:Body/*');
 
         if ($entries->length === 1) {
             // Return the first child node's value within the SOAP body
@@ -84,11 +99,15 @@ class ResponseParser
 
     public function document()
     {
-        return $this->document;
+        return clone $this->document;
     }
 
     public function query($query)
     {
-        return $this->xpath->query($query);
+        $copy = $this->document();
+        $xpath = new DOMXPath($copy);
+        $xpath->registerNamespace('soap', 'http://schemas.xmlsoap.org/soap/envelope/');
+        $xpath->registerNamespace('tns', 'http://www.apis-it.hr/fin/2012/types/f73');
+        return $xpath->query($query);
     }
 }
