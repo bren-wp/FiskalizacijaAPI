@@ -215,4 +215,19 @@ final class CertificateRevocationTest extends TestCase
         $this->expectExceptionMessage('OCSP/CRL');
         (new FiscalResponsePolicy([$leaf],$this->policy()))->requireLiveRevocation();
     }
+    public function testRefreshCliUsesPersistedSchedule(): void
+    {
+        $this->store()->accept(file_get_contents($this->dir.'/current.crl.der'));
+        $config=$this->dir.'/pki-config.php';
+        $code='<?php require '.var_export(dirname(__DIR__).'/vendor/autoload.php',true).'; '
+            .'$store=new \Brendigo\Fiskalizacija\CrlRefreshStore('.var_export($this->dir.'/store',true).', "/usr/bin/openssl", file_get_contents('.var_export($this->dir.'/root.pem',true).')); '
+            .'return new \Brendigo\Fiskalizacija\PkiRefreshScheduler(["issuer"=>["store"=>$store,"endpoint"=>new \Brendigo\Fiskalizacija\ApprovedPkiEndpoint("https://pki.example.com/list.crl","8.8.8.8")]],60);';
+        file_put_contents($config,$code);
+        chmod($config,0600);
+        [$exit,$out,$err]=\Brendigo\Fiskalizacija\PkiProcess::run([PHP_BINARY,dirname(__DIR__).'/scripts/pki-refresh.php',$config]);
+        self::assertSame(0,$exit,$err);
+        self::assertSame('current',json_decode($out,true,512,JSON_THROW_ON_ERROR)['issuer']['state']);
+        [$exit,$out,$err]=\Brendigo\Fiskalizacija\PkiProcess::run([PHP_BINARY,dirname(__DIR__).'/scripts/pki-refresh.php','relative.php']);
+        self::assertSame(2,$exit);
+    }
 }

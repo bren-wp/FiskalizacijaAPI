@@ -25,3 +25,13 @@ Referenca: https://docs.openssl.org/3.0/man1/openssl-verification-options/ i htt
 ## Periodična CRL provjera
 
 `PkiRefreshScheduler(['issuer-a'=>['store'=>$store,'endpoint'=>$approvedEndpoint]],3600)->tick()` izvršava jedan prolaz. Pozivajte ga iz cron/systemd timera, npr. svake 5 minuta, i alarmirajte svaki `failed` status. Nema vlastitog procesa u pozadini. Raspored se rekonstruira iz potpisanog nextUpdate trajne liste. Ako osvježavanje ne uspije, postojeća lista nije izbrisana; nakon isteka LivePkiPolicy blokira slanje. Nema automatskog ponavljanja fiskalnih zahtjeva. Zaštita od vraćanja cijelog spremišta, stvarni mrežni PKI prihvat i fizički power-loss nisu potvrđeni.
+
+### CLI i cron
+
+Pouzdana lokalna PHP konfiguracija mora učitati Composer autoloader aplikacije i vratiti PkiRefreshScheduler objekt. Ne prihvaćati konfiguraciju iz HTTP zahtjeva niti iz direktorija dostupnog za upis nepouzdanim korisnicima. Primjer periodičnog poziva (putanje prilagoditi instalaciji):
+
+```cron
+*/5 * * * * /usr/bin/php /opt/fiskalizacija/scripts/pki-refresh.php /etc/brendigo/pki-config.php
+```
+
+CLI vraća JSON status po izvoru, izlazni status 0 kad su svi izvori aktualni ili osvježeni, 1 kod neuspjeha i 2 kod pogrešne putanje konfiguracije. Operator mora instalirati i nadzirati cron; knjižnica ga ne mijenja automatski. CLI ne šalje fiskalizacijske zahtjeve. Trenutačno ne postoji obvezna provjera OCSP-a TLS peer certifikata ili svih posrednika; CRL lanac i nonce-bound OCSP aplikacijskog leaf certifikata čine zasebnu sigurnosnu politiku.

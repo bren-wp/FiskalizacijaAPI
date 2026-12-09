@@ -20,3 +20,7 @@ Stabilno izdanje zahtijeva još stvarni ovlašteni EDUC prihvat, punu poreznu po
 ## Dodatna PKI verifikacija
 
 OCSP HTTPS transport s nonceom i CRL refresh/anti-rollback spremište dostupni su kao eksplicitne metode. Ne predstavljaju potvrđen automatski produkcijski ciklus; integrator mora konfigurirati službene HTTPS izvore i periodično osvježavanje. MPS mrežni klijent zahtijeva neovisnu AS4 CRL politiku. EV TLS, potpuna AS4 interoperabilnost, potpuni audit, stvarni EDUC i fizički power-loss prihvat ostaju blokade.
+
+## Obvezna online PKI politika
+
+F1/F2 potpisano mrežno slanje sada zahtijeva aktualni CRL lanac i OCSP s nonceom za konfigurirane aplikacijske certifikate. F1 Echo ostaje TLS dijagnostika. CLI scheduler izvršava periodični prolaz iz vanjskog cron timera; ne šalje račune. Stvarni službeni PKI responderi, TLS peer revokacija, OCSP posrednika, EV/AS4 interoperabilnost, fizički power-loss i stvarni EDUC još nisu verificirani. Ograničenja vremena odziva i dostupnosti respondera mogu blokirati legitimne zahtjeve; ne koristiti PROD prije potvrde interoperabilnosti. Zaštita od vraćanja cijelog CRL spremišta nije dovršena.

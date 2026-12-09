@@ -60,42 +60,8 @@ final class CertificateRevocationPolicy
                 array_push($command,'-untrusted',$dir.'/intermediates.pem');
             }
             $command[]=$dir.'/leaf.pem';
-            if (!function_exists('proc_open')) {
-                throw new RuntimeException('Lokalna provjera opoziva nije dostupna.');
-            }
-            $proc=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,[]);
-            if (!is_resource($proc)) {
-                throw new RuntimeException('Pokretanje PKI provjere nije uspjelo.');
-            }
-            fclose($pipes[0]);
-            stream_set_blocking($pipes[1],false);
-            stream_set_blocking($pipes[2],false);
-            $deadline=hrtime(true)+10_000_000_000;
-            $out='';
-            $err='';
-            $exit=-1;
-            try {
-                do {
-                    $out.=fread($pipes[1],8192);
-                    $err.=fread($pipes[2],8192);
-                    if (strlen($out)+strlen($err)>65536 || hrtime(true)>$deadline) {
-                        proc_terminate($proc,9);
-                        throw new RuntimeException('PKI provjera prekoračila je ograničenja.');
-                    }
-                    $status=proc_get_status($proc);
-                    if (!$status['running'] && $status['exitcode']>=0) {
-                        $exit=$status['exitcode'];
-                    }
-                    if ($status['running'] || !feof($pipes[1]) || !feof($pipes[2])) {
-                        usleep(10000);
-                    }
-                } while ($status['running'] || !feof($pipes[1]) || !feof($pipes[2]));
-            } finally {
-                fclose($pipes[1]);
-                fclose($pipes[2]);
-                $close=proc_close($proc);
-            }
-            if (($exit===-1?$close:$exit)!==0 || trim($out)!==$dir.'/leaf.pem: OK') {
+            [$exit,$out,$err]=PkiProcess::run($command);
+            if ($exit!==0 || trim($err)!=='' || trim($out)!==$dir.'/leaf.pem: OK') {
                 throw new RuntimeException('Lanac certifikata ili aktualna CRL provjera nisu potvrđeni.');
             }
         } finally {
