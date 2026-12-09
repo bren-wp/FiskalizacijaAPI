@@ -96,9 +96,13 @@ final class CrlRefreshStore
         }
     }
 
-    private static function compare(string $a,string $b): int
+    private static function assertLocalAdvance(array $old,array $new,string $message): void
     {
-        return strlen($a)<=>strlen($b) ?: strcmp($a,$b);
+        try {
+            PkiAnchorProtocol::assertAdvance($old,$new);
+        } catch (RuntimeException $e) {
+            throw new RuntimeException($message,0,$e);
+        }
     }
 
     private static function fresh(array $meta): void
@@ -129,7 +133,8 @@ final class CrlRefreshStore
     {
         // The independent checkpoint lock serializes all users of the same floor.
         $path=($this->checkpoint??$this->directory).'/.lock';
-        if (is_link($path)) {
+        clearstatcache(true,$path);
+        if (is_link($path) || (file_exists($path) && !is_file($path))) {
             throw new RuntimeException('Neispravan CRL lock.');
         }
         $lock=@fopen($path,'c+b');
@@ -172,11 +177,8 @@ final class CrlRefreshStore
             if ($previous!==null) {
                 // Even an expired previous list remains the anti-rollback floor.
                 $old=$this->inspect($previous);
-                $cmp=self::compare($new['number'],$old['number']);
-                if ($cmp<0 || $new['from']<$old['from'] || ($cmp===0 && $new['sha256']!==$old['sha256'])) {
-                    throw new RuntimeException('CRL rollback ili konflikt rednog broja.');
-                }
-                if ($cmp===0) {
+                self::assertLocalAdvance($old,$new,'CRL rollback ili konflikt rednog broja.');
+                if ($new['number']===$old['number']) {
                     if ($this->checkpoint!==null) {
                         $this->syncDirectory($this->checkpoint);
                     }
@@ -242,10 +244,7 @@ final class CrlRefreshStore
             $cache=$this->current();
             if ($cache!==null) {
                 $old=$this->inspect($cache);
-                if (self::compare($meta['number'],$old['number'])<0 || $meta['from']<$old['from']
-                    || ($meta['number']===$old['number'] && $meta['sha256']!==$old['sha256'])) {
-                    throw new RuntimeException('CRL rollback pri upisu kontrolne pohrane.');
-                }
+                self::assertLocalAdvance($old,$meta,'CRL rollback pri upisu kontrolne pohrane.');
             }
             $this->externalAnchor?->assertCurrent($meta);
             $this->publish($this->checkpoint,$trustedDer);
@@ -291,10 +290,7 @@ final class CrlRefreshStore
             $cache=$this->current();
             if ($cache!==null) {
                 $old=$this->inspect($cache);
-                if (self::compare($meta['number'],$old['number'])<0 || $meta['from']<$old['from']
-                    || ($meta['number']===$old['number'] && $meta['sha256']!==$old['sha256'])) {
-                    throw new RuntimeException('CRL kontrolna pohrana starija je od cachea.');
-                }
+                self::assertLocalAdvance($old,$meta,'CRL kontrolna pohrana starija je od cachea.');
             }
             $this->publish($this->directory,$der);
         });
