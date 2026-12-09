@@ -18,11 +18,13 @@ final class ResponseParserSecurityTest extends TestCase
         $parser->getJir();
     }
 
-    public function testParsesUuid(): void
+    public function testRejectsUnauthenticatedUuid(): void
     {
         $id = '12345678-1234-1234-1234-123456789abc';
         $parser = new ResponseParser('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="http://www.apis-it.hr/fin/2012/types/f73"><s:Body><t:RacunOdgovor><t:Jir>'.$id.'</t:Jir></t:RacunOdgovor></s:Body></s:Envelope>');
-        self::assertSame($id, $parser->getJir());
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('JIR nije autentificiran.');
+        $parser->getJir();
     }
 
     public function testRejectsAmbiguousSoapBody(): void
