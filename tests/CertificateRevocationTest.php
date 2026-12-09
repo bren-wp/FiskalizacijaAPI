@@ -139,4 +139,48 @@ final class CertificateRevocationTest extends TestCase
         $this->expectException(RuntimeException::class);
         new \Brendigo\Fiskalizacija\ApprovedPkiEndpoint('https://pki.example.com/ocsp','127.0.0.1');
     }
+    private function store(): \Brendigo\Fiskalizacija\CrlRefreshStore
+    {
+        $path=$this->dir.'/store';
+        if (!is_dir($path)) { mkdir($path,0700); }
+        return new \Brendigo\Fiskalizacija\CrlRefreshStore($path,'/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'));
+    }
+
+    public function testCrlStoreRejectsRollbackAcrossInstances(): void
+    {
+        $old=file_get_contents($this->dir.'/current.crl.der');
+        $new=file_get_contents($this->dir.'/newer.crl.der');
+        $first=$this->store();
+        $first->accept($old);
+        $meta=$first->accept($new);
+        self::assertSame($meta,$this->store()->accept($new));
+        try {
+            $this->store()->accept($old);
+            self::fail('Starija lista ne smije prepisati noviju.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('rollback',$e->getMessage());
+        }
+        self::assertSame($new,file_get_contents($this->dir.'/store/current.der'));
+        $policy=new CertificateRevocationPolicy('/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'),$this->store()->currentPem());
+        $policy->assertValid(file_get_contents($this->dir.'/valid.pem'));
+    }
+
+    public function testCrlStoreRejectsExpiredAndTamperedSnapshots(): void
+    {
+        $store=$this->store();
+        $valid=file_get_contents($this->dir.'/current.crl.der');
+        $store->accept($valid);
+        $bad=$valid;
+        $last=strlen($bad)-1;
+        $bad[$last]=chr(ord($bad[$last])^1);
+        foreach ([$bad,file_get_contents($this->dir.'/expired.crl.der')] as $candidate) {
+            try {
+                $store->accept($candidate);
+                self::fail('Nevaljana lista ne smije postati aktivna.');
+            } catch (RuntimeException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+        self::assertSame($valid,file_get_contents($this->dir.'/store/current.der'));
+    }
 }

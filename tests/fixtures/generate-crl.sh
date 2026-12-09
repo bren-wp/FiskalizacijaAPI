@@ -48,3 +48,8 @@ openssl ca -batch -config ca.cnf -gencrl -crl_lastupdate 20000101000000Z -crl_ne
 
 openssl ocsp -index index.txt -rsigner root.pem -rkey root.key -CA root.pem -issuer root.pem -cert valid.pem -no_nonce -nmin 10 -respout valid.ocsp.der
 openssl ocsp -index index.txt -rsigner root.pem -rkey root.key -CA root.pem -issuer root.pem -cert revoked.pem -no_nonce -nmin 10 -respout revoked.ocsp.der
+
+openssl ca -batch -config ca.cnf -gencrl -out newer.crl.pem
+openssl crl -in current.crl.pem -outform DER -out current.crl.der
+openssl crl -in newer.crl.pem -outform DER -out newer.crl.der
+openssl crl -in expired.crl.pem -outform DER -out expired.crl.der
