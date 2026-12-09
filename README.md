@@ -61,3 +61,17 @@ Prilikom rotacije certifikata metoda `setTrustedCisCertificates([$currentPem, $n
 Zahtjevi bez valjane konfiguracije i UUID-a odbijaju se prije slanja; odgovor s neispravnim potpisom ili drugim UUID-om odbija se prije povrata pozivatelju. Echo je samo provjera dostupnosti i podudarnosti teksta preko TLS-a. Niskorazinski `SoapClient` također zahtijeva politiku `setResponsePolicy(new FiscalResponsePolicy($certificates))`. Metode `parseResponse($xml, 200, $originalRequestXml)` sada zahtijevaju izvorni SOAP zahtjev i vraćaju `ResponseParser`, ne sirovi XML. `ResponseParser::getJir()` odbija neautentificirane odgovore. `getVerifiedJir()` eksplicitno provjerava proslijeđeni javni ključ i korelaciju, ali ne provjerava opoziv ni vremensku valjanost certifikata. `body()`, `document()` i `query()` služe za inspekciju kopija XML-a; sami nisu dokaz autentifikacije. Promjene su nekompatibilne s pozivateljima koji su očekivali sirovi XML ili JIR bez provjere. Navedena stroga politika trenutno je razvojni profil F1.0, ne potvrda potpune sukladnosti.
 
 Službeni izvori: [tehnički podaci F1.0](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/tehnicki-podaci/o/tehnicki-podaci), [obavijest o aplikacijskom certifikatu](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/gotovinski-racuni-novosti/o/obavijest-obveznicima-fiskalizacije-istek-aplikacijskog-certifikata).
+
+
+### Službeni F1.0 WSDL/XSD v1.10
+
+Izvor: [Porezna uprava – tehnički podaci](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/tehnicki-podaci/o/tehnicki-podaci). Kontrolne zbrojeve iz dostavljenih originalnih EDUC/PROD ZIP-ova sadrži `resources/f1/v1.10/manifest.json`.
+
+```bash
+python3 scripts/import_f1_contracts.py --source /putanja/do/izvornih-zipova
+python3 scripts/import_f1_contracts.py --verify
+```
+
+Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP transport odbija slanje ako nedostaju ili ako je izmijenjena XSD shema. XSD validacija provodi se prije slanja i nakon HTTP 200 odgovora, prije povrata rezultata. CI provjerava lokalno uvezene datoteke ili pokušava dohvatiti identične službene pakete; nepodudarnost SHA-256 zaustavlja provjeru. Dodatno su potrebni stvarni EDUC testovi.
+
+**Važno:** oba dostavljena WSDL-a imaju testnu adresu u `soap:address`. PROD WSDL ima devet operacija, EDUC deset (uključujući provjeru). WSDL se ne koristi za automatski odabir mrežnog endpointa. F1 transport zadržava postojeće eksplicitne EDUC/PROD adrese. Nove operacije v1.10 još zahtijevaju modele, interoperabilnost i funkcionalne testove. Ovo nije F2.0 UBL/CIUS paket.
