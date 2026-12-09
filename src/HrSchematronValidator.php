@@ -11,7 +11,6 @@ use RuntimeException;
 final class HrSchematronValidator
 {
     private const COMPILER = [
-        'iso_dsdl_include.xsl' => 'f345b2d970a47edcadad8cca07ef67ce6d4f828e',
         'iso_abstract_expand.xsl' => '5018395234799dd65d53a339daaddf445a09dbea',
         'iso_schematron_skeleton_for_saxon.xsl' => 'd18f21626a972d8cde5e010bd92b8b7b9bbd1b14',
         'iso_svrl_for_xslt2.xsl' => '373270d0055b99d21731224b872c46818f209b8e',
@@ -62,7 +61,7 @@ final class HrSchematronValidator
         try {
             $compiler = $base.'/schematron/';
             $this->write($temp.'/input.xml', $doc->saveXML());
-            $this->write($temp.'/included.sch', $this->transform($rules.'HR-CIUS-EXT-EN16931-UBL.sch', $compiler.'iso_dsdl_include.xsl'));
+            $this->write($temp.'/included.sch', $this->expandOfficialInclude($rules));
             $this->write($temp.'/expanded.sch', $this->transform($temp.'/included.sch', $compiler.'iso_abstract_expand.xsl'));
             $this->write($temp.'/validator.xsl', $this->transform($temp.'/expanded.sch', $compiler.'iso_svrl_for_xslt2.xsl', ['allow-foreign=true', 'phase=#ALL']));
             $svrl = $this->transform($temp.'/input.xml', $temp.'/validator.xsl');
@@ -89,6 +88,34 @@ final class HrSchematronValidator
             }
             rmdir($temp);
         }
+    }
+
+    /** Jedini lokalni include iz točno verificirane verzije HR pravila. */
+    private function expandOfficialInclude(string $rules): string
+    {
+        $namespace = 'http://purl.oclc.org/dsdl/schematron';
+        $main = new DOMDocument();
+        $codes = new DOMDocument();
+        if (!$main->load($rules.'HR-CIUS-EXT-EN16931-UBL.sch', LIBXML_NONET)
+            || !$codes->load($rules.'codelist/HR-CIUS-EXT-EN16931-UBL-codes.sch', LIBXML_NONET)
+            || $main->doctype !== null || $codes->doctype !== null
+            || $main->documentElement->namespaceURI !== $namespace
+            || $main->documentElement->localName !== 'schema'
+            || $main->documentElement->getAttribute('queryBinding') !== 'xslt2'
+            || $codes->documentElement->namespaceURI !== $namespace
+            || $codes->documentElement->localName !== 'pattern'
+            || $codes->documentElement->getAttribute('id') !== 'HRCodesmodel') {
+            throw new RuntimeException('Neispravni službeni Schematron ugovori.');
+        }
+        $includes = $main->getElementsByTagNameNS($namespace, 'include');
+        if ($includes->length !== 1 || $codes->getElementsByTagNameNS($namespace, 'include')->length !== 0
+            || $includes->item(0)->getAttribute('href') !== 'codelist/HR-CIUS-EXT-EN16931-UBL-codes.sch'
+            || !$includes->item(0)->parentNode->isSameNode($main->documentElement)) {
+            throw new RuntimeException('Nepodržana struktura Schematron includea.');
+        }
+        $include = $includes->item(0);
+        $include->parentNode->replaceChild($main->importNode($codes->documentElement, true), $include);
+        return $main->saveXML();
     }
 
     public function validate(string $xml): void
