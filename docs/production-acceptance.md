@@ -16,3 +16,7 @@ Ovaj zapis dokumentira ograničenu reviziju sigurnosnih granica AMS, PKI i trans
 Na zasebnom testnom računalu i isključivo sa sintetičkim podacima, dokumentirati datotečni sustav, uređaj, cache/barijere i verziju PHP-a. Prekinuti fizičko napajanje nakon rezervacije, zapisa zahtjeva, odgovora, prije i poslije objave rezultata, te tijekom migracije i nakon objave dovršetka. Nakon ponovnog pokretanja provjeriti byte-identičan oporavak svih potvrđenih zapisa, očuvanje rezervacija, fail-closed oštećenja, nepoznati ishod za nepotvrđene faze i zabranu automatskog ponavljanja. Ponoviti za svaku podržanu konfiguraciju; pohraniti stvarne dokaze i rezultate. Testovi prisilnog prekida procesa i rekonstruirane nedovršene migracije nisu fizički power-loss testovi. Ovaj protokol nije izvršen u ovom ciklusu.
 
 Stabilno izdanje zahtijeva još stvarni ovlašteni EDUC prihvat, punu poreznu pokrivenost, sveobuhvatni sigurnosni/backdoor/dead-code/semantic-clone audit i uspješan CI na točnom release commitu.
+
+## Dodatna PKI verifikacija
+
+OCSP HTTPS transport s nonceom i CRL refresh/anti-rollback spremište dostupni su kao eksplicitne metode. Ne predstavljaju potvrđen automatski produkcijski ciklus; integrator mora konfigurirati službene HTTPS izvore i periodično osvježavanje. MPS mrežni klijent zahtijeva neovisnu AS4 CRL politiku. EV TLS, potpuna AS4 interoperabilnost, potpuni audit, stvarni EDUC i fizički power-loss prihvat ostaju blokade.

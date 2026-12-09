@@ -8,7 +8,7 @@ use RuntimeException;
 /** Only an independently provisioned MPS base/IP may be contacted. */
 final class MpsClient
 {
-    public function __construct(private string $base,private string $ip,private FiscalResponsePolicy $trusted)
+    public function __construct(private string $base,private string $ip,private FiscalResponsePolicy $trusted,private ?CertificateRevocationPolicy $as4Policy=null)
     {
         AmsDiscovery::assertBase($base);
         if (!filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE)
@@ -21,6 +21,9 @@ final class MpsClient
     {
         if ($candidate!==$this->base) {
             throw new RuntimeException('AMS kandidat nije neovisno odobren.');
+        }
+        if ($this->as4Policy===null) {
+            throw new RuntimeException('Za MPS dohvat potrebna je zasebna AS4 politika provjere certifikata.');
         }
         $this->trusted->requireRevocation();
         $this->trusted->activeCertificates();
@@ -52,7 +55,7 @@ final class MpsClient
                 || !in_array(strtolower(trim(explode(';',(string)curl_getinfo($ch,CURLINFO_CONTENT_TYPE))[0])),['application/xml','text/xml'],true)) {
                 throw new RuntimeException('MPS dohvat nije potvrđen.');
             }
-            return MpsMetadataVerifier::verify($xml,$scheme,$identifier,$document,$this->trusted);
+            return MpsMetadataVerifier::verify($xml,$scheme,$identifier,$document,$this->trusted,$this->as4Policy);
         } finally {
             curl_close($ch);
         }

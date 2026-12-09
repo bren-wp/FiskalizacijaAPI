@@ -61,7 +61,7 @@ final class MpsMetadataVerifier
     }
 
     /** Returns signed metadata; it never sends an invoice or follows a redirect. */
-    public static function verify(string $xml,string $scheme,string $identifier,string $document,FiscalResponsePolicy $trusted): array
+    public static function verify(string $xml,string $scheme,string $identifier,string $document,FiscalResponsePolicy $trusted,?CertificateRevocationPolicy $endpointPolicy=null): array
     {
         self::check($xml!=='' && strlen($xml)<=2*1024*1024);
         $doc=new DOMDocument();
@@ -137,6 +137,9 @@ final class MpsMetadataVerifier
             $endpoints[]=['url'=>$url,'certificatePem'=>$cert,'requiresBusinessSignature'=>in_array($required,['true','1'],true)];
         }
         self::check(count($endpoints)===1);
+        if ($endpointPolicy!==null) {
+            $endpointPolicy->assertValid($endpoints[0]['certificatePem']);
+        }
         return ['participantOib'=>$oib,'accessPointOib'=>$access,'signerSha256'=>$fingerprint]+$endpoints[0];
     }
 }
