@@ -16,11 +16,13 @@ final class UblFiscalizationMapper
 {
     private const NS = 'http://www.porezna-uprava.gov.hr/fin/2024/types/eFiskalizacija';
 
+    private const REPORT_NS = 'http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje';
+
     public function __construct(private HrSchematronValidator $validator) {}
 
     private static function add(DOMElement $parent, string $name, ?string $value = null): DOMElement
     {
-        $el = $parent->ownerDocument->createElementNS(self::NS, 'f:'.$name);
+        $el = $parent->ownerDocument->createElementNS($parent->namespaceURI, 'f:'.$name);
         if ($value !== null) {
             $el->appendChild($parent->ownerDocument->createTextNode($value));
         }
@@ -105,23 +107,36 @@ final class UblFiscalizationMapper
 
     public function prepare(array $documents,string $direction,string $id,bool $copy,OpenSSLAsymmetricKey $key,string $certificate): string
     {
+        return $this->prepareBatch($documents,$direction,$id,$copy,$key,$certificate,false);
+    }
+
+    /** Source documents are internal representations, not evidence of issued eInvoices. */
+    public function prepareUnissuedSupply(array $documents,string $id,bool $copy,OpenSSLAsymmetricKey $key,string $certificate): string
+    {
+        return $this->prepareBatch($documents,'I',$id,$copy,$key,$certificate,true);
+    }
+
+    private function prepareBatch(array $documents,string $direction,string $id,bool $copy,OpenSSLAsymmetricKey $key,string $certificate,bool $report): string
+    {
         if (PHP_INT_SIZE < 8 || !array_is_list($documents) || count($documents)<1 || count($documents)>100
             || !in_array($direction,['I','U'],true) || !preg_match('/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/D',$id)) {
             throw new RuntimeException('Neispravan F2 paket, smjer ili identifikator.');
         }
         $doc = new DOMDocument('1.0','UTF-8');
-        $root = $doc->appendChild($doc->createElementNS(self::NS,'f:EvidentirajERacunZahtjev'));
-        $root->setAttributeNS(self::NS,'f:id',$id);
+        $namespace=$report?self::REPORT_NS:self::NS;
+        $operation=$report?'EvidentirajIsporukuZaKojuNijeIzdanERacunZahtjev':'EvidentirajERacunZahtjev';
+        $root = $doc->appendChild($doc->createElementNS($namespace,'f:'.$operation));
+        $root->setAttributeNS($namespace,'f:id',$id);
         $header = self::add($root,'Zaglavlje');
         $now = new DateTimeImmutable('now',new DateTimeZone('Europe/Zagreb'));
         self::add($header,'datumVrijemeSlanja',$now->format('Y-m-d\TH:i:s').'.'.substr($now->format('u'),0,4));
-        self::add($header,'vrstaERacuna',$direction);
+        self::add($header,$report?'vrstaRacuna':'vrstaERacuna',$report?'IR':$direction);
         foreach ($documents as $xml) {
             if (!is_string($xml)) {
                 throw new RuntimeException('Očekuje se UBL XML dokument.');
             }
             $this->validator->validate($xml);
-            $this->map($xml,self::add($root,'ERacun'),$copy);
+            $this->map($xml,self::add($root,$report?'Racun':'ERacun'),$copy);
             if (strlen($doc->saveXML()) > 4*1024*1024) {
                 throw new RuntimeException('F2 paket prekoračuje lokalno ograničenje veličine.');
             }
@@ -140,19 +155,20 @@ final class UblFiscalizationMapper
         $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
         $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $type=$root->localName;
+        $report=$out->namespaceURI===self::REPORT_NS;
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')
             || self::value($xp,$root,'cbc:DocumentCurrencyCode') !== 'EUR'
             || $xp->query('//cac:AllowanceCharge | //cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode | //cbc:BaseQuantity | //*[local-name()="UBLExtensions"]')->length !== 0) {
             throw new RuntimeException('UBL sadrži nepodržanu poreznu ili novčanu konstrukciju.');
         }
-        self::fields($xp,$root,$out,['brojDokumenta'=>'cbc:ID','datumIzdavanja'=>'cbc:IssueDate','vrstaDokumenta'=>'cbc:'.$type.'TypeCode','valutaERacuna'=>'cbc:DocumentCurrencyCode']);
+        self::fields($xp,$root,$out,['brojDokumenta'=>'cbc:ID','datumIzdavanja'=>'cbc:IssueDate','vrstaDokumenta'=>'cbc:'.$type.'TypeCode',($report?'valutaRacuna':'valutaERacuna')=>'cbc:DocumentCurrencyCode']);
         self::optional($xp,$root,$out,'datumDospijecaPlacanja','cbc:DueDate');
         self::fields($xp,$root,$out,['vrstaPoslovnogProcesa'=>'cbc:ProfileID']);
         self::optional($xp,$root,$out,'referencaNaUgovor','cac:ContractDocumentReference/cbc:ID');
         self::optional($xp,$root,$out,'datumIsporuke','cac:Delivery/cbc:ActualDeliveryDate');
         foreach ($xp->query('./cac:BillingReference',$root) as $ref) {
-            self::fields($xp,$ref,self::add($out,'PrethodniERacun'),['brojDokumenta'=>'cac:InvoiceDocumentReference/cbc:ID','datumIzdavanja'=>'cac:InvoiceDocumentReference/cbc:IssueDate']);
+            self::fields($xp,$ref,self::add($out,$report?'PrethodniRacun':'PrethodniERacun'),['brojDokumenta'=>'cac:InvoiceDocumentReference/cbc:ID','datumIzdavanja'=>'cac:InvoiceDocumentReference/cbc:IssueDate']);
         }
         $supplier=self::one($xp,$root,'cac:AccountingSupplierParty');
         $issuer=self::add($out,'Izdavatelj');
@@ -203,7 +219,7 @@ final class UblFiscalizationMapper
         }
         $lines=[];
         foreach ($xp->query('./cac:'.$type.'Line',$root) as $line) {
-            $target=self::add($out,'StavkaERacuna');
+            $target=self::add($out,$report?'StavkaRacuna':'StavkaERacuna');
             $quantity=self::one($xp,$line,'cbc:'.($type==='Invoice'?'InvoicedQuantity':'CreditedQuantity'));
             if (!preg_match('/^[1-9][0-9]{0,5}$/D',$quantity->textContent)) {
                 throw new RuntimeException('Podržane su samo pozitivne cijele količine.');

@@ -1,3 +1,7 @@
 # UBL → F2 fiskalizacija
 
 `UblFiscalizationMapper($hrValidator)->prepare($documents, $direction, $id, $copy, $key, $certificate)` priprema i potpisuje 1–100 UBL dokumenata. I = izlazni, U = ulazni. Pozivatelj određuje smjer, jedinstveni identifikator i indikator kopije. Izvorni UBL prolazi XSD i HR Schematron; iznosi se provjeravaju u centima. Podržan je ograničen domaći EUR profil 380/381, PDV S 5/13/25, cijele količine, KPD CG i bankovni prijenos. Ne podržava druge porezne kategorije, popuste, troškove, predujmove, osnovne količine ni UBL proširenja; odbija ih prije slanja. Potpisani SOAP prolazi službenu F2 XSD i kriptografsku provjeru. Metoda ne šalje podatke. Stvarni EDUC prihvat i potpuna EN16931 sukladnost nisu potvrđeni. Izvor: službeni eFiskalizacija XSD u resources/f2/contracts.
+
+## Isporuka za koju nije izdan eRačun
+
+`prepareUnissuedSupply($documents,$id,$copy,$key,$certificate)` koristi isti ograničeni profil i zaseban službeni eIzvještavanje ugovor (`Racun`, `StavkaRacuna`, `PrethodniRacun`, `valutaRacuna`, zaglavlje `IR`). Ulazni UBL služi kao interni prikaz podataka o isporuci, nije dokaz da je eRačun izdan ili dostavljen. Pozivatelj mora utvrditi da su zakonski uvjeti za ovu operaciju ispunjeni; generator ne provjerava dostupnost primatelja u AMS-u. Zahtjev je potpisan i XSD-validiran, ali nije poslan. Potpuna poslovna pokrivenost i stvarni EDUC prihvat nisu potvrđeni.

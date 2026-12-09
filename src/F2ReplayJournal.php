@@ -23,11 +23,6 @@ final class F2ReplayJournal
     /** Atomski rezervira identifikator. Ne briše se nakon nepoznatog ishoda. */
     public function claim(string $environment,string $kind,string $identifier): void
     {
-        if (!in_array($environment,['EDUC','PROD'],true)
-            || !in_array($kind,['request','response','server-id'],true)
-            || $identifier === '' || strlen($identifier)>512) {
-            throw new RuntimeException('Neispravan identifikator F2 dnevnika.');
-        }
         $path = $this->path($environment,$kind,$identifier);
         // mkdir is an atomic exclusive reservation on a supported local filesystem.
         // Never remove a successful claim, even when later processing fails.
