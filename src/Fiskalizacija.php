@@ -218,35 +218,22 @@ class Fiskalizacija
             }
             $this->responsePolicy->activeCertificates();
         }
-        $response = $this->createSoapClient()->send($payload);
+        $client = $this->createSoapClient();
+        $client->setResponsePolicy($this->responsePolicy);
+        $response = $client->send($payload);
         if (array_key_exists('echo', $context)) {
             FiscalResponsePolicy::authenticateEcho($response, $context['echo']);
         } else {
-            $this->responsePolicy->authenticate($response, $context);
+            $response->authenticate($this->responsePolicy, $context);
         }
         return $response;
     }
 
-    public function parseResponse($response, $code = 4)
+    public function parseResponse($response, $code = 4, ?string $requestPayload = null)
     {
-        if ($code === 200) {
-            return $response;
-        } else {
-            $DOMResponse = new DOMDocument();
-            if (!$DOMResponse->loadXML($response, LIBXML_NONET) || $DOMResponse->doctype !== null) {
-                throw new Exception('Neispravan SOAP odgovor.', $code);
-            }
-
-            $SifraGreske  = $DOMResponse->getElementsByTagName('SifraGreske')->item(0);
-            $PorukaGreske = $DOMResponse->getElementsByTagName('PorukaGreske')->item(0);
-
-            if ($SifraGreske && $PorukaGreske) {
-                throw new Exception(sprintf('%s: %s', $SifraGreske->nodeValue, $PorukaGreske->nodeValue));
-            } else {
-                throw new Exception('SOAP zahtjev nije uspješan.', $code);
-            }
-        }
-
+        $client = $this->createSoapClient();
+        $client->setResponsePolicy($this->responsePolicy);
+        return $client->parseResponse($response, $code, $requestPayload);
     }
 
     public function signAndSend($request)
