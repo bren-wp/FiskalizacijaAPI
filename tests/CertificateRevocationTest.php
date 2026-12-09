@@ -230,4 +230,58 @@ final class CertificateRevocationTest extends TestCase
         [$exit,$out,$err]=\Brendigo\Fiskalizacija\PkiProcess::run([PHP_BINARY,dirname(__DIR__).'/scripts/pki-refresh.php','relative.php']);
         self::assertSame(2,$exit);
     }
+    public function testIndependentCheckpointRejectsRestoredCacheAndRecovers(): void
+    {
+        $cache=$this->dir.'/cache'; $floor=$this->dir.'/floor';
+        mkdir($cache,0700); mkdir($floor,0700);
+        $issuer=file_get_contents($this->dir.'/root.pem');
+        $old=file_get_contents($this->dir.'/current.crl.der');
+        $new=file_get_contents($this->dir.'/newer.crl.der');
+        $store=new \Brendigo\Fiskalizacija\CrlRefreshStore($cache,'/usr/bin/openssl',$issuer,$floor);
+        $store->enrollCheckpoint($old);
+        $store->accept($new);
+        file_put_contents($cache.'/current.der',$old);
+        $reopened=new \Brendigo\Fiskalizacija\CrlRefreshStore($cache,'/usr/bin/openssl',$issuer,$floor);
+        try {
+            $reopened->currentPem();
+            self::fail('Vraćeni cache mora biti odbijen.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('kontrolnoj pohrani',$e->getMessage());
+        }
+        $reopened->recoverCheckpoint();
+        self::assertSame($new,file_get_contents($cache.'/current.der'));
+        self::assertSame($new,file_get_contents($floor.'/current.der'));
+        unlink($cache.'/current.der');
+        $reopened->recoverCheckpoint();
+        self::assertSame($new,file_get_contents($cache.'/current.der'));
+        $this->expectException(RuntimeException::class);
+        $reopened->accept($old);
+    }
+
+    public function testCheckpointDeletionDoesNotSilentlyEnrollCache(): void
+    {
+        $cache=$this->dir.'/cache'; $floor=$this->dir.'/floor';
+        mkdir($cache,0700); mkdir($floor,0700);
+        $issuer=file_get_contents($this->dir.'/root.pem');
+        $old=file_get_contents($this->dir.'/current.crl.der');
+        $store=new \Brendigo\Fiskalizacija\CrlRefreshStore($cache,'/usr/bin/openssl',$issuer,$floor);
+        $store->enrollCheckpoint($old);
+        unlink($floor.'/current.der');
+        $this->expectException(RuntimeException::class);
+        $store->accept($old);
+    }
+
+    public function testRestoredOlderCheckpointCannotOverwriteNewerCache(): void
+    {
+        $cache=$this->dir.'/cache'; $floor=$this->dir.'/floor';
+        mkdir($cache,0700); mkdir($floor,0700);
+        $store=new \Brendigo\Fiskalizacija\CrlRefreshStore($cache,'/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'),$floor);
+        $old=file_get_contents($this->dir.'/current.crl.der');
+        $new=file_get_contents($this->dir.'/newer.crl.der');
+        $store->enrollCheckpoint($old);
+        $store->accept($new);
+        file_put_contents($floor.'/current.der',$old);
+        $this->expectException(RuntimeException::class);
+        $store->recoverCheckpoint();
+    }
 }

@@ -12,8 +12,9 @@ final class CrlRefreshStore
 {
     private string $directory;
     private string $binary;
+    private ?string $checkpoint=null;
 
-    public function __construct(string $directory,string $openssl,private string $issuer)
+    public function __construct(string $directory,string $openssl,private string $issuer,?string $checkpointDirectory=null)
     {
         $path=realpath($directory);
         $binary=realpath($openssl);
@@ -29,6 +30,15 @@ final class CrlRefreshStore
         }
         $this->directory=$path;
         $this->binary=$binary;
+        if ($checkpointDirectory!==null) {
+            $cp=realpath($checkpointDirectory);
+            if ($cp===false || !is_dir($cp) || !is_writable($cp) || is_link($checkpointDirectory)
+                || (DIRECTORY_SEPARATOR==='/' && (fileperms($cp)&0077)!==0)
+                || $cp===$path || str_starts_with($cp,$path.DIRECTORY_SEPARATOR) || str_starts_with($path,$cp.DIRECTORY_SEPARATOR)) {
+                throw new RuntimeException('CRL kontrolna pohrana mora biti zaseban privatni direktorij.');
+            }
+            $this->checkpoint=$cp;
+        }
     }
 
     private static function date(string $value): int
@@ -95,9 +105,9 @@ final class CrlRefreshStore
         }
     }
 
-    private function current(): ?string
+    private function current(?string $directory=null): ?string
     {
-        $path=$this->directory.'/current.der';
+        $path=($directory??$this->directory).'/current.der';
         clearstatcache(true,$path);
         if (is_link($path) || (file_exists($path) && !is_file($path))) {
             throw new RuntimeException('Neispravan CRL zapis.');
@@ -114,7 +124,8 @@ final class CrlRefreshStore
 
     private function locked(callable $fn): mixed
     {
-        $path=$this->directory.'/.lock';
+        // The independent checkpoint lock serializes all users of the same floor.
+        $path=($this->checkpoint??$this->directory).'/.lock';
         if (is_link($path)) {
             throw new RuntimeException('Neispravan CRL lock.');
         }
@@ -133,9 +144,9 @@ final class CrlRefreshStore
         }
     }
 
-    private function syncDirectory(): void
+    private function syncDirectory(?string $directory=null): void
     {
-        $handle=@fopen($this->directory,'r');
+        $handle=@fopen($directory??$this->directory,'r');
         if ($handle===false) {
             throw new RuntimeException('CRL direktorij ne podržava sinkronizaciju.');
         }
@@ -154,7 +165,7 @@ final class CrlRefreshStore
         return $this->locked(function () use ($der): array {
             $new=$this->inspect($der);
             self::fresh($new);
-            $previous=$this->current();
+            $previous=$this->checkedCurrent();
             if ($previous!==null) {
                 // Even an expired previous list remains the anti-rollback floor.
                 $old=$this->inspect($previous);
@@ -167,37 +178,112 @@ final class CrlRefreshStore
                     return $new;
                 }
             }
-            $temp=$this->directory.'/.pending-'.bin2hex(random_bytes(16));
-            $stream=@fopen($temp,'xb');
-            if ($stream===false) {
-                throw new RuntimeException('CRL transakcijski zapis nije dostupan.');
+            if ($this->checkpoint!==null) {
+                // Commit the floor first; a crash before cache publication is recoverable.
+                $this->publish($this->checkpoint,$der);
             }
-            try {
-                if (!chmod($temp,0600)) {
-                    throw new RuntimeException('CRL zapis nije zaštićen.');
-                }
-                $offset=0;
-                while ($offset<strlen($der)) {
-                    $count=fwrite($stream,substr($der,$offset,65536));
-                    if ($count===false || $count===0) {
-                        throw new RuntimeException('CRL zapis nije dovršen.');
-                    }
-                    $offset+=$count;
-                }
-                if (!fflush($stream) || !fsync($stream)) {
-                    throw new RuntimeException('CRL trajni zapis nije potvrđen.');
-                }
-                fclose($stream);
-                $stream=null;
-                if (!rename($temp,$this->directory.'/current.der')) {
-                    throw new RuntimeException('CRL atomarna zamjena nije uspjela.');
-                }
-                $this->syncDirectory();
-                return $new;
-            } finally {
-                if (is_resource($stream)) { fclose($stream); }
-                if (is_file($temp)) { unlink($temp); }
+            $this->publish($this->directory,$der);
+            return $new;
+        });
+    }
+
+    private function publish(string $directory,string $der): void
+    {
+        $temp=$directory.'/.pending-'.bin2hex(random_bytes(16));
+        $stream=@fopen($temp,'xb');
+        if ($stream===false) {
+            throw new RuntimeException('CRL transakcijski zapis nije dostupan.');
+        }
+        try {
+            if (!chmod($temp,0600)) {
+                throw new RuntimeException('CRL zapis nije zaštićen.');
             }
+            $offset=0;
+            while ($offset<strlen($der)) {
+                $count=fwrite($stream,substr($der,$offset,65536));
+                if ($count===false || $count===0) {
+                    throw new RuntimeException('CRL zapis nije dovršen.');
+                }
+                $offset+=$count;
+            }
+            if (!fflush($stream) || !fsync($stream)) {
+                throw new RuntimeException('CRL trajni zapis nije potvrđen.');
+            }
+            fclose($stream);
+            $stream=null;
+            if (!rename($temp,$directory.'/current.der')) {
+                throw new RuntimeException('CRL atomarna zamjena nije uspjela.');
+            }
+            $this->syncDirectory($directory);
+        } finally {
+            if (is_resource($stream)) { fclose($stream); }
+            if (is_file($temp)) { unlink($temp); }
+        }
+    }
+
+    /** Explicit enrollment after independently checking the current issuer snapshot.
+     * Never silently enroll a restored cache when the checkpoint is missing.
+     */
+    public function enrollCheckpoint(string $trustedDer): void
+    {
+        $this->locked(function () use ($trustedDer): void {
+            if ($this->checkpoint===null || $this->current($this->checkpoint)!==null) {
+                throw new RuntimeException('CRL kontrolna pohrana nije nova.');
+            }
+            $meta=$this->inspect($trustedDer);
+            self::fresh($meta);
+            $cache=$this->current();
+            if ($cache!==null) {
+                $old=$this->inspect($cache);
+                if (self::compare($meta['number'],$old['number'])<0 || $meta['from']<$old['from']
+                    || ($meta['number']===$old['number'] && $meta['sha256']!==$old['sha256'])) {
+                    throw new RuntimeException('CRL rollback pri upisu kontrolne pohrane.');
+                }
+            }
+            $this->publish($this->checkpoint,$trustedDer);
+            $this->publish($this->directory,$trustedDer);
+        });
+    }
+
+    private function floor(): ?string
+    {
+        if ($this->checkpoint===null) {
+            return $this->current();
+        }
+        $der=$this->current($this->checkpoint);
+        if ($der===null) {
+            throw new RuntimeException('Nedostaje neovisna CRL kontrolna pohrana.');
+        }
+        return $der;
+    }
+
+    private function checkedCurrent(): ?string
+    {
+        $der=$this->current();
+        if ($this->checkpoint!==null && $der!==$this->floor()) {
+            throw new RuntimeException('CRL cache ne odgovara neovisnoj kontrolnoj pohrani.');
+        }
+        return $der;
+    }
+
+    /** Recover the cache from the independent authenticated floor, never from an older backup. */
+    public function recoverCheckpoint(): void
+    {
+        $this->locked(function (): void {
+            if ($this->checkpoint===null) {
+                throw new RuntimeException('Nedostaje neovisna CRL kontrolna pohrana.');
+            }
+            $der=$this->floor();
+            $meta=$this->inspect($der);
+            $cache=$this->current();
+            if ($cache!==null) {
+                $old=$this->inspect($cache);
+                if (self::compare($meta['number'],$old['number'])<0 || $meta['from']<$old['from']
+                    || ($meta['number']===$old['number'] && $meta['sha256']!==$old['sha256'])) {
+                    throw new RuntimeException('CRL kontrolna pohrana starija je od cachea.');
+                }
+            }
+            $this->publish($this->directory,$der);
         });
     }
 
@@ -211,7 +297,7 @@ final class CrlRefreshStore
     public function currentMetadata(): ?array
     {
         return $this->locked(function (): ?array {
-            $der=$this->current();
+            $der=$this->checkedCurrent();
             return $der===null?null:$this->inspect($der);
         });
     }
@@ -220,7 +306,7 @@ final class CrlRefreshStore
     public function currentPem(): string
     {
         return $this->locked(function (): string {
-            $der=$this->current();
+            $der=$this->checkedCurrent();
             if ($der===null) {
                 throw new RuntimeException('CRL lista još nije pribavljena.');
             }
