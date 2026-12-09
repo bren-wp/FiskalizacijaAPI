@@ -129,7 +129,7 @@ final class F2ReplayJournal
     public function recordResponse(string $environment,string $id,string $soap): void
     {
         $dir=$this->path($environment,'request',$id);
-        if ($this->read($dir.'/request.xml')===null) {
+        if (is_link($dir) || $this->read($dir.'/request.xml')===null) {
             throw new RuntimeException('Nedostaje trajni izvorni zahtjev.');
         }
         $this->publish($dir,'response.xml',$soap);
@@ -139,6 +139,9 @@ final class F2ReplayJournal
     public function complete(string $environment,string $id,array $result): void
     {
         $dir=$this->path($environment,'request',$id);
+        if (is_link($dir)) {
+            throw new RuntimeException('Neispravan direktorij F2 transakcije.');
+        }
         $candidate=$this->read($dir.'/response.xml');
         if ($candidate===null || ($result['localId']??null)!==$id
             || ($result['responseXml']??null)!==$candidate) {
@@ -153,6 +156,9 @@ final class F2ReplayJournal
     public function recover(string $environment,string $id): array
     {
         $dir=$this->path($environment,'request',$id);
+        if (is_link($dir) || (file_exists($dir) && !is_dir($dir))) {
+            throw new RuntimeException('Neispravan direktorij F2 transakcije.');
+        }
         if (!is_dir($dir)) {
             return ['state'=>'not-found'];
         }

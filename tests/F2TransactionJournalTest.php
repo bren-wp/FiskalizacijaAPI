@@ -24,12 +24,18 @@ final class F2TransactionJournalTest extends TestCase
         rmdir($this->path);
     }
 
-    private function request(): string
+    private function credentials(): array
     {
         $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
         $csr=openssl_csr_new(['commonName'=>'Brendigo test'],$key,['digest_alg'=>'sha256']);
         $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
         self::assertTrue(openssl_x509_export($cert,$pem));
+        return [$key,$pem];
+    }
+
+    private function request(): string
+    {
+        [$key,$pem]=$this->credentials();
         return F2ReportingBuilder::authorizations(null,'tx-1',$key,$pem);
     }
 
@@ -45,18 +51,61 @@ final class F2TransactionJournalTest extends TestCase
 
     public function testCandidateDoesNotBecomeAcceptedUntilRecorded(): void
     {
-        $soap=$this->request();
+        [$key,$cert]=$this->credentials();
+        $soap=F2ReportingBuilder::authorizations(null,'tx-1',$key,$cert);
+        $ns='http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje';
+        $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Zagreb')))->format('Y-m-d\TH:i:s').'.0000';
+        $xml='<f:OvlastenjaFiskalizacijeOdgovor xmlns:f="'.$ns.'" f:id="response-1"><f:datumVrijemeSlanja>'.$now.'</f:datumVrijemeSlanja><f:ovlasteniOib>11111111119</f:ovlasteniOib></f:OvlastenjaFiskalizacijeOdgovor>';
+        $response=\Brendigo\Fiskalizacija\F2XadesSigner::sign($xml,$key,$cert);
         $journal=new F2ReplayJournal($this->path);
         $journal->begin('EDUC','tx-1',$soap);
-        $journal->recordResponse('EDUC','tx-1','offline storage fixture');
+        $journal->recordResponse('EDUC','tx-1',$response);
         self::assertSame('unknown',(new F2ReplayJournal($this->path))->recover('EDUC','tx-1')['state']);
-        $journal->complete('EDUC','tx-1',['localId'=>'tx-1','responseXml'=>'offline storage fixture','authorizedOibs'=>[]]);
+        $client=new \Brendigo\Fiskalizacija\F2SoapClient(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$cert]),'EDUC',false,$journal);
+        $result=$client->authenticateResponse($response,\Brendigo\Fiskalizacija\F2SoapClient::requestContext($soap));
+        $journal->complete('EDUC','tx-1',$result);
         $recovered=(new F2ReplayJournal($this->path))->recover('EDUC','tx-1');
         self::assertSame('recorded',$recovered['state']);
         self::assertSame($soap,$recovered['requestXml']);
-        self::assertSame('offline storage fixture',$recovered['responseXml']);
+        self::assertSame($response,$recovered['responseXml']);
+        self::assertSame(['11111111119'],$recovered['result']['authorizedOibs']);
         $this->expectException(RuntimeException::class);
-        $journal->complete('EDUC','tx-1',['localId'=>'tx-1','responseXml'=>'offline storage fixture']);
+        $journal->complete('EDUC','tx-1',$result);
+    }
+
+    public function testAbruptProcessTerminationPreservesReservedRequest(): void
+    {
+        $soap=$this->request();
+        $code='require $argv[1]; $xml=stream_get_contents(STDIN); '
+            .'(new \Brendigo\Fiskalizacija\F2ReplayJournal($argv[2]))->begin("EDUC","tx-1",$xml); '
+            .'echo "ready\n"; fflush(STDOUT); while (true) { sleep(1); }';
+        $process=proc_open([PHP_BINARY,'-r',$code,dirname(__DIR__).'/vendor/autoload.php',$this->path],
+            [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        self::assertIsResource($process);
+        try {
+            $offset=0;
+            while ($offset<strlen($soap)) {
+                $n=fwrite($pipes[0],substr($soap,$offset));
+                self::assertGreaterThan(0,$n);
+                $offset+=$n;
+            }
+            fclose($pipes[0]);
+            stream_set_timeout($pipes[1],10);
+            self::assertSame("ready\n",fgets($pipes[1]));
+        } finally {
+            proc_terminate($process,9);
+            foreach ($pipes as $pipe) {
+                if (is_resource($pipe)) {
+                    fclose($pipe);
+                }
+            }
+            proc_close($process);
+        }
+        $journal=new F2ReplayJournal($this->path);
+        self::assertSame('unknown',$journal->recover('EDUC','tx-1')['state']);
+        self::assertSame($soap,$journal->recover('EDUC','tx-1')['requestXml']);
+        $this->expectException(RuntimeException::class);
+        $journal->begin('EDUC','tx-1',$soap);
     }
 
     public function testCorruptedRecordFailsClosed(): void
