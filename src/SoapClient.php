@@ -1,9 +1,7 @@
 <?php namespace Nticaric\Fiskalizacija;
 
 use DOMDocument;
-use DOMElement;
 use Exception;
-use Nticaric\Fiskalizacija\ResponseParser;
 
 class SoapClient
 {
@@ -12,19 +10,43 @@ class SoapClient
 
     public function __construct($url, $security = "TLS")
     {
+        $parts = is_string($url) ? parse_url($url) : false;
+        if ($parts === false || strtolower($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['fragment']) || preg_match('/[\x00-\x20\x7f]/', $url)
+            || str_contains($url, '\\')) {
+            throw new \InvalidArgumentException('SOAP servis mora koristiti HTTPS bez korisničkih podataka u URL-u.');
+        }
         $this->url      = $url;
         $this->security = $security;
     }
 
     public function send($payload)
     {
+        if (!in_array($this->security, ['SSL', 'TLS'], true)) {
+            throw new \InvalidArgumentException('Sigurnosni način mora biti SSL ili TLS.');
+        }
         $ch = curl_init();
+        if ($ch === false) {
+            throw new \RuntimeException('Nije moguće inicijalizirati SOAP transport.');
+        }
+        $response = '';
+        $tooLarge = false;
 
         $options = [
             CURLOPT_URL            => $this->url,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT        => 5,
-            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+            CURLOPT_WRITEFUNCTION  => static function ($handle, string $chunk) use (&$response, &$tooLarge): int {
+                if (strlen($response) + strlen($chunk) > 4 * 1024 * 1024) {
+                    $tooLarge = true;
+                    return 0;
+                }
+                $response .= $chunk;
+                return strlen($chunk);
+            },
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => $payload,
             CURLOPT_SSL_VERIFYHOST => 2,
@@ -34,26 +56,21 @@ class SoapClient
             CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8']
         ];
 
-        switch ($this->security) {
-            case 'SSL':
-                break;
-            case 'TLS':
-                // TLS 1.2 or newer is configured in the transport options.
-                break;
-            default:
-                throw new \InvalidArgumentException(
-                    'Treći parametar konstruktora klase Fiskalizacija mora biti SSL ili TLS!'
-                );
-        }
-
-        curl_setopt_array($ch, $options);
-
-        $response = curl_exec($ch);
-        $code     = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($response !== false) {
+        try {
+            if (!curl_setopt_array($ch, $options)) {
+                throw new \RuntimeException('Nije moguće konfigurirati SOAP transport.');
+            }
+            $result = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if ($tooLarge) {
+                throw new \RuntimeException('SOAP odgovor prelazi dopuštenu veličinu od 4 MiB.');
+            }
+            if ($result === false) {
+                throw new \RuntimeException('SOAP transport nije uspio.', curl_errno($ch));
+            }
             return $this->parseResponse($response, $code);
-        } else {
-            throw new Exception(curl_error($ch));
+        } finally {
+            curl_close($ch);
         }
     }
 
