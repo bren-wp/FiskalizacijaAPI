@@ -9,3 +9,42 @@
 ## Strukturirano eIzvještavanje
 
 `F2ReportingBuilder::payments($records,$id,$key,$certificate)`, `rejections(...)` i `authorizations($oib,$id,$key,$certificate)` vraćaju potpisane i XSD-validirane SOAP poruke za ručno upravljanje slanjem. Naplata i odbijanje primaju 1–100 zapisa s nazivima polja službene XSD; iznosi su decimalni nizovi s dvije decimale, OIB se provjerava kontrolnom znamenkom. Ne podržava automatsko mapiranje isporuke bez eRačuna ni punu poslovnu provjeru rokova. Za preostale operacije koristi se priprema izvornog XML-a kroz F2SoapClient. U CI-ju se koriste samo lokalno generirani testni certifikati.
+
+### Primjer pripreme naplate (bez mrežnog slanja)
+
+```php
+use Brendigo\Fiskalizacija\F2ReportingBuilder;
+use Brendigo\Fiskalizacija\F2SoapClient;
+use Brendigo\Fiskalizacija\FiscalResponsePolicy;
+
+$soap = F2ReportingBuilder::payments(
+    [[
+        'brojDokumenta' => $invoiceId,
+        'datumIzdavanja' => $issueDate,
+        'oibPorezniBrojIzdavatelja' => $supplierOib,
+        'oibPorezniBrojPrimatelja' => $customerOib,
+        'datumNaplate' => $paidDate,
+        'naplaceniIznos' => $paidAmountDecimal,
+        'nacinPlacanja' => 'T',
+    ]],
+    $uniqueLocalId,
+    $clientPrivateKey,
+    $clientCertificatePem
+);
+
+// Pohranite točan SOAP i lokalni identifikator u trajni dnevnik.
+// Tek nakon toga i uz ovlašteni DEMO certifikat:
+// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem]), 'EDUC');
+// $result = $client->sendPrepared($soap, $clientCertificatePem);
+```
+
+Ključevi i certifikati su konfiguracija integratora; ne preuzimaju se iz nepouzdanih zahtjeva. Ne zapisujte privatne ključeve ni lozinke u dnevnik. Dnevnik fiskalnih poruka mora biti zaštićen jer može sadržavati osobne i poslovne podatke. HTTP pogreška ili prekid veze ne dokazuju da CIS nije obradio zahtjev.
+
+Odgovor za evidentiranje sadrži localId (lokalna oznaka), serverRequestId (CIS UUID), accepted (autentificiran poslovni status), errorCode i responseXml. Za ovlaštenja vraća authorizedOibs umjesto statusa evidentiranja. Kriptografska provjera ne potvrđuje neovisno da je odgovor svjež niti da odgovara konkretnom lokalnom identifikatoru. Primjena u produkciji zahtijeva potvrdu tog protokolskog ograničenja i sigurnu politiku ponovljenih odgovora.
+
+### Preostali uvjeti stabilnog izdanja
+
+- ETSI neovisna interoperabilnost XAdES, uključujući dodatne algoritme i profile službenih odgovora.
+- Opoziv certifikata, stvarni EDUC prihvat svih pet operacija i F1 prihvat svih operacija.
+- Cjelovito UBL mapiranje, ulazni i izlazni računi, posebne porezne kategorije, isporuke bez eRačuna, AMS/MPS.
+- Potpuna sigurnosna i produkcijska verifikacija; lokalni testovi nisu zamjena za prihvat Porezne uprave.

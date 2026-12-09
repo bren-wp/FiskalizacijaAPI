@@ -11,7 +11,7 @@ PHP biblioteka za integraciju hrvatske fiskalizacije u poslovne aplikacije, s ci
 - 🧾 F1.0: naslijeđeni modeli računa, XML/SOAP i izračun ZKI.
 - 🔐 PKCS#12 certifikati i RSA-SHA256 XML potpis; integracijska verifikacija još potrebna.
 - 📱 JIR i QR kod za provjeru računa.
-- 🔗 F2.0: razvojni cilj, ne predstavljamo naslijeđeni B2C protokol kao implementaciju eRačuna.
+- 🔗 F2.0: lokalna UBL/XSD i HR Schematron validacija, ograničeni generator računa i odobrenja, RSA XAdES potpis i SOAP klijent za službene F2 operacije. Stvarni EDUC prihvat i potpuna produkcijska sukladnost nisu potvrđeni.
 
 ## Javni PHP API
 
@@ -98,7 +98,7 @@ F2SchemaValidator::validateUbl($invoiceOrCreditNoteXml);
 F2SchemaValidator::validateFiscalSoap($soapXml);
 ```
 
-Ove metode obavljaju isključivo strukturnu XSD validaciju. Ne dokazuju HR CIUS/EXT poslovnu sukladnost, kriptografsku ispravnost potpisa, opoziv certifikata niti prihvat od Porezne uprave. Službena HR CIUS/EXT pravila mogu se izvršavati lokalnim XSLT2 procesorom; cjeloviti F2 transport još nije implementiran. Nema slanja podataka tijekom lokalnih testova.
+Ove metode obavljaju isključivo strukturnu XSD validaciju. Ne dokazuju HR CIUS/EXT poslovnu sukladnost, kriptografsku ispravnost potpisa, opoziv certifikata niti prihvat od Porezne uprave. Službena HR CIUS/EXT pravila izvršavaju se lokalnim XSLT2 procesorom. Zaseban F2 SOAP klijent podržava pripremu i prijenos izvornih XML zahtjeva, ali nije još potvrđen u EDUC okruženju. Nema slanja podataka tijekom lokalnih testova.
 
 ### HR CIUS/EXT lokalna validacija
 
@@ -111,3 +111,10 @@ $validator->validate($xml); // iznimka kod neispravnog dokumenta
 ```
 
 Ovo je izvršavanje dostavljenog hrvatskog Schematrona, ne potvrda svih EN16931 poslovnih pravila, potpisa ili stvarnog prihvata eRačuna. Nedostupan runtime ili neuspjelo izvršavanje rezultira iznimkom, ne prolazom. Izvor i licenca ISO compilera nalaze se u resources/schematron.
+
+## F2.0 — potpisivanje, transport i eIzvještavanje
+
+- [UBL generator i ograničeni porezni profil](docs/ubl-api.md)
+- [F2 XAdES, SOAP i eIzvještavanje API](docs/f2-xades-api.md)
+
+Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Pozivajuća aplikacija odgovorna je za trajni dnevnik slanja i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. AMS/MPS i cjelovito mapiranje UBL-a u fiskalizacijske podatke još nisu implementirani.
