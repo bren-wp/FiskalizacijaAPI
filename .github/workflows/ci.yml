@@ -22,4 +22,22 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: vendor/bin/phpunit tests/ResponseParserSecurityTest.php
+      - run: vendor/bin/phpunit tests/ResponseSignatureTest.php
+      - name: Acquire and verify official F1 v1.10 contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d resources/f1/v1.10/EDUC || -d resources/f1/v1.10/PROD ]]; then
+            python3 scripts/import_f1_contracts.py --verify
+          else
+            tmp="$(mktemp -d)"
+            trap 'rm -rf "$tmp"' EXIT
+            base='https://porezna-uprava.gov.hr/UserDocsImages/Fiskalizacija/Tehni%C4%8Dke%20specifikacije'
+            for env in EDUC PROD; do
+              name="Fiskalizacija-WSDL-${env}_v1.10.zip"
+              curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 60 --max-filesize 100000 "$base/$name" -o "$tmp/$name"
+            done
+            python3 scripts/import_f1_contracts.py --source "$tmp"
+          fi
+      - run: vendor/bin/phpunit tests/F1ContractTest.php
       - run: composer audit

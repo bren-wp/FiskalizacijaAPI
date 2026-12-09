@@ -20,3 +20,11 @@ Ovo je razvojna matrica, ne potvrda sukladnosti. Naslijeđeni WSDL v1.7 i dokume
 - [Aktualna dokumentacija F2.0](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna)
 
 Od 1.1.2027. širi se obveza izdavanja eRačuna na obveznike izvan PDV-a prema zakonskom obuhvatu. Provjeriti primjenjivost po poreznom obvezniku.
+
+## Potvrđene aktualne referentne verzije (9.12.2026.)
+
+- F1.0: tehnička specifikacija v2.7 (21.7.2026.), WSDL EDUC i PROD v1.10 (24.11.2025.). Izvor: [Tehnički podaci Porezne uprave](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/tehnicki-podaci/o/tehnicki-podaci). Stari v1.7 nije aktualna implementacijska osnova.
+- [Tehničke promjene F1.0](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/gotovinski-racuni-novosti/o/sustav-fiskalizacije): RSA-SHA1 i TLS 1.1 ukinuti u EDUC 1.7.2026., u PROD od 1.1.2027.
+- [eRačun – dokumentacija](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun) i [F2.0 – fiskalizacija/eIzvještavanje](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna): preuzeti službene pakete, evidentirati verziju i SHA-256, validirati XSD i nacionalna poslovna pravila te provesti zasebne EDUC testove.
+
+Ograničenje SOAP odgovora od 4 MiB uvedeno je kao zaštita resursa za postojeći F1.0 transport; nije službeni limit Porezne uprave. Validan format JIR-a sam po sebi ne dokazuje autentičnost odgovora; provjera XML potpisa i korelacije još su obvezni. F2.0 nije implementirana ovim sigurnosnim zahvatom.
