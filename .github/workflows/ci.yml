@@ -53,4 +53,5 @@ jobs:
       - run: vendor/bin/phpunit tests/UblFiscalizationMapperTest.php
       - run: vendor/bin/phpunit tests/F2ReplayJournalTest.php
       - run: vendor/bin/phpunit tests/F2TransactionJournalTest.php
+      - run: vendor/bin/phpunit tests/AmsDiscoveryTest.php
       - run: composer audit
