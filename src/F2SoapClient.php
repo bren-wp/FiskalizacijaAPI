@@ -26,7 +26,7 @@ final class F2SoapClient
     private string $endpoint;
     private string $environment;
 
-    public function __construct(private FiscalResponsePolicy $trustedCertificates, string $environment = 'EDUC', bool $enableProduction = false, private ?F2ReplayJournal $journal = null)
+    public function __construct(private FiscalResponsePolicy $trustedCertificates, string $environment = 'EDUC', bool $enableProduction = false, private ?F2ReplayJournal $journal = null, private ?CertificateRevocationPolicy $clientRevocation = null)
     {
         $this->environment = $environment;
         if ($environment === 'EDUC') {
@@ -79,6 +79,11 @@ final class F2SoapClient
         if ($this->journal === null) {
             throw new RuntimeException('Za mrežno slanje potreban je trajni F2 dnevnik.');
         }
+        $this->trustedCertificates->requireRevocation();
+        if ($this->clientRevocation === null) {
+            throw new RuntimeException('Za F2 mrežno slanje obvezna je provjera opoziva klijentskog certifikata.');
+        }
+        $this->clientRevocation->assertValid($clientCertificate);
         $this->journal->begin($this->environment,$context['localId'],$soap);
         $ch = curl_init();
         if ($ch === false) {

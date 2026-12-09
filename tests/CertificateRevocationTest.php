@@ -1,0 +1,67 @@
+<?php
+declare(strict_types=1);
+
+use Brendigo\Fiskalizacija\CertificateRevocationPolicy;
+use Brendigo\Fiskalizacija\FiscalResponsePolicy;
+use PHPUnit\Framework\TestCase;
+
+final class CertificateRevocationTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir=sys_get_temp_dir().'/brendigo-crl-'.bin2hex(random_bytes(16));
+        mkdir($this->dir,0700);
+        $proc=proc_open(['/bin/bash',__DIR__.'/fixtures/generate-crl.sh',$this->dir],
+            [0=>['file','/dev/null','r'],1=>['file',$this->dir.'/out.log','w'],2=>['file',$this->dir.'/err.log','w']],$pipes);
+        self::assertIsResource($proc);
+        self::assertSame(0,proc_close($proc),file_get_contents($this->dir.'/err.log')?:'');
+    }
+
+    protected function tearDown(): void
+    {
+        $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->dir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $file) {
+            $file->isDir()?rmdir($file->getPathname()):unlink($file->getPathname());
+        }
+        rmdir($this->dir);
+    }
+
+    private function policy(string $crl='current.crl.pem'): CertificateRevocationPolicy
+    {
+        return new CertificateRevocationPolicy('/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'),file_get_contents($this->dir.'/'.$crl));
+    }
+
+    public function testValidChainAndSignedCrl(): void
+    {
+        $pem=file_get_contents($this->dir.'/valid.pem');
+        $this->policy()->assertValid($pem);
+        self::assertSame([$pem],(new FiscalResponsePolicy([$pem],$this->policy()))->activeCertificates());
+    }
+
+    public function testRevokedLeafRejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->policy()->assertValid(file_get_contents($this->dir.'/revoked.pem'));
+    }
+
+    public function testExpiredCrlRejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->policy('expired.crl.pem')->assertValid(file_get_contents($this->dir.'/valid.pem'));
+    }
+
+    public function testMissingCrlRejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        new CertificateRevocationPolicy('/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'),'');
+    }
+
+    public function testRevokedCisFiltered(): void
+    {
+        $valid=file_get_contents($this->dir.'/valid.pem');
+        $revoked=file_get_contents($this->dir.'/revoked.pem');
+        self::assertSame([$valid],(new FiscalResponsePolicy([$valid,$revoked],$this->policy()))->activeCertificates());
+    }
+}

@@ -16,7 +16,7 @@ final class FiscalResponsePolicy
     private const NS = 'http://www.apis-it.hr/fin/2012/types/f73';
     private array $certificates;
 
-    public function __construct(array $certificates)
+    public function __construct(array $certificates, private ?CertificateRevocationPolicy $revocation = null)
     {
         if (count($certificates) < 1 || count($certificates) > 4) {
             throw new RuntimeException('Konfigurirajte od jednog do četiri pouzdana CIS certifikata.');
@@ -82,7 +82,27 @@ final class FiscalResponsePolicy
         if (!$active) {
             throw new RuntimeException('Nema trenutno valjanog pouzdanog CIS aplikacijskog certifikata.');
         }
+        if ($this->revocation !== null) {
+            $active = array_filter($active, function (string $pem): bool {
+                try {
+                    $this->revocation->assertValid($pem);
+                    return true;
+                } catch (RuntimeException $e) {
+                    return false;
+                }
+            });
+            if (!$active) {
+                throw new RuntimeException('Nijedan CIS certifikat nije prošao provjeru opoziva.');
+            }
+        }
         return $active;
+    }
+
+    public function requireRevocation(): void
+    {
+        if ($this->revocation === null) {
+            throw new RuntimeException('Za F2 mrežno slanje obvezna je politika provjere opoziva CIS certifikata.');
+        }
     }
 
     public function authenticate(ResponseParser $response, array $context): void

@@ -1,0 +1,7 @@
+# Provjera opoziva certifikata (CRL)
+
+`CertificateRevocationPolicy($opensslPath,$trustedRootsPem,$crlsPem,$intermediatesPem)` koristi lokalni OpenSSL 3, izričite trust anchor certifikate, posredničke certifikate i potpisane CRL liste. Ne koristi sistemske trust anchor certifikate ni mrežni download. `assertValid($leafPem)` zahtijeva valjani lanac, aktualne CRL liste i sigurnosnu razinu 2. OpenSSL provjerava potpis i valjanost CRL-a te opoziv kroz lanac. Nema soft-fail prihvata. CRL paketi su pouzdana konfiguracija operatora, ne proizvoljan korisnički unos. Operator mora redovito pribavljati aktualne službene CRL liste; objekt sadrži snapshot i treba ga rekonstruirati nakon osvježavanja. Nije implementiran automatski dohvat, zaštita od vraćanja starije još valjane CRL liste, delta CRL ili OCSP. Stvarni CIS lanci nisu verificirani.
+
+`new FiscalResponsePolicy($cisCertificates,$cisCrlPolicy)` filtrira certifikate koji nisu prošli provjeru. F2 `sendPrepared()` obvezno zahtijeva obje politike, CIS i klijentsku (peti argument konstruktora `F2SoapClient`). Offline provjera i F1 postojeći API ostaju kompatibilni; F1 revokacija je opcionalna. Prije produkcije potrebni su stvarni EDUC testovi. Lokalni testovi koriste zasebnu privremenu CA, stvarne potpise CRL-a, opozvani i neopozvani certifikat te istekle liste. Nema stvarnih privatnih ključeva u repozitoriju.
+
+Referenca: https://docs.openssl.org/3.0/man1/openssl-verification-options/ i https://docs.openssl.org/3.0/man1/openssl-verify/.

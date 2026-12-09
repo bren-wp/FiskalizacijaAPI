@@ -120,3 +120,10 @@ Ovo je izvršavanje dostavljenog hrvatskog Schematrona, ne potvrda svih EN16931 
 - [Šifrirani transakcijski F2 dnevnik, offline migracija, rotacija ključa i oporavak](docs/f2-transaction-journal.md)
 
 Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Mrežno slanje zahtijeva privatni trajni direktorij i 32-bajtni slučajni ključ za `F2ReplayJournal`, koji rezervira identifikatore zahtjeva i odgovora. Dnevnik trajno pohranjuje AES-256-GCM šifrirani zahtjev, primljeni kandidat i lokalni rezultat. Pozivajuća aplikacija odgovorna je za zaštitu, backup i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. `UblFiscalizationMapper` priprema ulazne i izlazne fiskalizacijske poruke za ograničeni domaći EUR profil. Ostali porezni profili, AMS/MPS i stvarni EDUC prihvat ostaju nezavršeni.
+
+## AMS/MPS i PKI
+
+- [AMS DNS discovery i MPS kandidati](docs/ams-mps-api.md)
+- [Lokalna CRL provjera opoziva](docs/certificate-revocation-api.md)
+
+F2 mrežno slanje zahtijeva izričitu CRL politiku za CIS i klijentske certifikate. OCSP i automatizirano osvježavanje CRL-a te autentifikacija MPS metapodataka ostaju otvoreni.
