@@ -9,6 +9,12 @@ class SoapClient
     private ?FiscalResponsePolicy $responsePolicy = null;
     private ?LivePkiPolicy $clientPki = null;
     private ?string $clientCertificate = null;
+    private ?TlsRevocationPolicy $tlsPolicy = null;
+
+    public function setTlsRevocationPolicy(TlsRevocationPolicy $policy): void
+    {
+        $this->tlsPolicy = $policy;
+    }
 
     public function setClientPki(LivePkiPolicy $policy, string $certificate): void
     {
@@ -69,6 +75,7 @@ class SoapClient
             throw new \InvalidArgumentException('Sigurnosni način mora biti SSL ili TLS.');
         }
         F1ContractValidator::validateSoap($payload);
+        $tls = $this->tlsPolicy?->prepare();
         $ch = curl_init();
         if ($ch === false) {
             throw new \RuntimeException('Nije moguće inicijalizirati SOAP transport.');
@@ -104,6 +111,7 @@ class SoapClient
             if (!curl_setopt_array($ch, $options)) {
                 throw new \RuntimeException('Nije moguće konfigurirati SOAP transport.');
             }
+            $tls?->apply($ch);
             $result = curl_exec($ch);
             $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             if ($tooLarge) {
@@ -118,6 +126,7 @@ class SoapClient
             return $this->parseResponse($response, $code, $payload);
         } finally {
             curl_close($ch);
+            $tls?->close();
         }
     }
 

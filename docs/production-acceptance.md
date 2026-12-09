@@ -24,3 +24,5 @@ OCSP HTTPS transport s nonceom i CRL refresh/anti-rollback spremište dostupni s
 ## Obvezna online PKI politika
 
 F1/F2 potpisano mrežno slanje sada zahtijeva aktualni CRL lanac i OCSP s nonceom za konfigurirane aplikacijske certifikate. F1 Echo ostaje TLS dijagnostika. CLI scheduler izvršava periodični prolaz iz vanjskog cron timera; ne šalje račune. Stvarni službeni PKI responderi, TLS peer revokacija, OCSP posrednika, EV/AS4 interoperabilnost, fizički power-loss i stvarni EDUC još nisu verificirani. Ograničenja vremena odziva i dostupnosti respondera mogu blokirati legitimne zahtjeve; ne koristiti PROD prije potvrde interoperabilnosti. Zaštita od vraćanja cijelog CRL spremišta nije dovršena.
+
+Neovisna kontrolna CRL pohrana detektira rollback cachea, uz zaseban backup lifecycle. Istodobni rollback oba direktorija nije detektiran. Opcionalna stroga TLS politika provjerava CRL cijelog lanca i stapled OCSP u handshaku za F1/F2/MPS. Službeni serveri i EV svojstvo nisu verificirani, stoga se ne označava potpun TLS/AS4 prihvat.

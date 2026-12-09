@@ -20,6 +20,12 @@ class Fiskalizacija
     private $privateKeyResource;
     private ?FiscalResponsePolicy $responsePolicy = null;
     private ?LivePkiPolicy $clientPki = null;
+    private ?TlsRevocationPolicy $tlsPolicy = null;
+
+    public function setTlsRevocationPolicy(TlsRevocationPolicy $policy): void
+    {
+        $this->tlsPolicy = $policy;
+    }
 
     public function __construct($path, $pass, $security = 'SSL', $demo = false, array $trustedCisCertificates = [])
     {
@@ -113,6 +119,9 @@ class Fiskalizacija
         $client->setResponsePolicy($this->responsePolicy);
         if ($this->clientPki !== null) {
             $client->setClientPki($this->clientPki, $this->certificate['cert']);
+        }
+        if ($this->tlsPolicy !== null) {
+            $client->setTlsRevocationPolicy($this->tlsPolicy);
         }
         $response = $client->send($payload);
         if (array_key_exists('echo', $context)) {

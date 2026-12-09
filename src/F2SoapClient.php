@@ -26,7 +26,7 @@ final class F2SoapClient
     private string $endpoint;
     private string $environment;
 
-    public function __construct(private FiscalResponsePolicy $trustedCertificates, string $environment = 'EDUC', bool $enableProduction = false, private ?F2ReplayJournal $journal = null, private ?CertificateRevocationPolicy $clientRevocation = null, private ?LivePkiPolicy $clientPki = null)
+    public function __construct(private FiscalResponsePolicy $trustedCertificates, string $environment = 'EDUC', bool $enableProduction = false, private ?F2ReplayJournal $journal = null, private ?CertificateRevocationPolicy $clientRevocation = null, private ?LivePkiPolicy $clientPki = null, private ?TlsRevocationPolicy $tlsPolicy = null)
     {
         $this->environment = $environment;
         if ($environment === 'EDUC') {
@@ -85,6 +85,7 @@ final class F2SoapClient
         $this->clientRevocation?->assertValid($clientCertificate);
         $this->clientPki->assertValid($clientCertificate);
         $this->trustedCertificates->activeCertificates();
+        $tls=$this->tlsPolicy?->prepare();
         $this->journal->begin($this->environment,$context['localId'],$soap);
         $ch = curl_init();
         if ($ch === false) {
@@ -110,6 +111,7 @@ final class F2SoapClient
             ])) {
                 throw new RuntimeException('F2 transport nije konfiguriran.');
             }
+            $tls?->apply($ch);
             $ok = curl_exec($ch);
             if ($ok === false || $tooLarge || curl_getinfo($ch,CURLINFO_HTTP_CODE)!==200) {
                 throw new RuntimeException('F2 ishod nije potvrđen; ne ponavljajte zahtjev automatski.');
@@ -120,6 +122,7 @@ final class F2SoapClient
             return $result;
         } finally {
             curl_close($ch);
+            $tls?->close();
         }
     }
 
