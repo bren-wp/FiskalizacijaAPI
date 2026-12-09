@@ -133,7 +133,7 @@ final class HrSchematronValidator
                     throw new RuntimeException('XSLT2 proces prekoračio je dopuštene resurse.');
                 }
                 $status = proc_get_status($proc);
-                if (!$status['running']) {
+                if (!$status['running'] && $status['exitcode'] >= 0) {
                     $exit = $status['exitcode'];
                 }
                 if ($status['running'] || !feof($pipes[1]) || !feof($pipes[2])) {
@@ -146,7 +146,10 @@ final class HrSchematronValidator
             $close = proc_close($proc);
         }
         if (($exit === -1 ? $close : $exit) !== 0 || $out === '') {
-            throw new RuntimeException('Izvršavanje službenih XSLT2 pravila nije uspjelo.');
+            $stage = basename($stylesheet);
+            // Compiler stages handle only public, bundled rules, not invoice data.
+            $detail = in_array($stage, array_keys(self::COMPILER), true) ? ': '.substr(trim($err), 0, 1200) : '';
+            throw new RuntimeException('Izvršavanje XSLT2 nije uspjelo ('.$stage.', izlaz '.($exit === -1 ? $close : $exit).')'.$detail);
         }
         return $out;
     }
