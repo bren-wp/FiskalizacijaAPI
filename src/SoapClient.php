@@ -39,6 +39,7 @@ class SoapClient
         if (!in_array($this->security, ['SSL', 'TLS'], true)) {
             throw new \InvalidArgumentException('Sigurnosni način mora biti SSL ili TLS.');
         }
+        F1ContractValidator::validateSoap($payload);
         $ch = curl_init();
         if ($ch === false) {
             throw new \RuntimeException('Nije moguće inicijalizirati SOAP transport.');
@@ -80,6 +81,9 @@ class SoapClient
             }
             if ($result === false) {
                 throw new \RuntimeException('SOAP transport nije uspio.', curl_errno($ch));
+            }
+            if ($code === 200) {
+                F1ContractValidator::validateSoap($response);
             }
             return $this->parseResponse($response, $code, $payload);
         } finally {
