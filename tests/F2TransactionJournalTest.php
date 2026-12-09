@@ -211,4 +211,80 @@ final class F2TransactionJournalTest extends TestCase
         $this->expectExceptionMessage('Autentifikacija');
         $journal->recover('EDUC','tx-1');
     }
+    public function testOfflineMigrationPreservesLegacyAndEncryptedRecordsAndReservations(): void
+    {
+        $source=$this->path.'/source';
+        $target=$this->path.'/target';
+        $rotated=$this->path.'/rotated';
+        mkdir($source,0700);
+        mkdir($target,0700);
+        mkdir($rotated,0700);
+        $old=new F2ReplayJournal($source,str_repeat('k',32));
+        $old->claim('EDUC','request','legacy');
+        $legacy=$this->request('legacy');
+        $legacyPath=$source.'/'.hash('sha256',"EDUC\0request\0legacy").'/request.xml';
+        file_put_contents($legacyPath,hash('sha256',$legacy)."\n".$legacy);
+        $soap=$this->request();
+        $old->begin('EDUC','tx-1',$soap);
+        $old->claim('PROD','server-id','reserved');
+        $expected=['reservations'=>3,'records'=>2,'state'=>'ready'];
+        self::assertSame($expected,F2ReplayJournal::migrateOffline($source,str_repeat('k',32),$target,str_repeat('n',32)));
+        self::assertSame($expected,F2ReplayJournal::migrateOffline($source,str_repeat('k',32),$target,str_repeat('n',32)));
+        $new=new F2ReplayJournal($target,str_repeat('n',32));
+        self::assertSame($legacy,$new->recover('EDUC','legacy')['requestXml']);
+        self::assertSame($soap,$new->recover('EDUC','tx-1')['requestXml']);
+        self::assertStringNotContainsString($legacy,file_get_contents($target.'/'.hash('sha256',"EDUC\0request\0legacy").'/request.xml'));
+        self::assertSame($legacy,(new F2ReplayJournal($source,str_repeat('k',32),true))->recover('EDUC','legacy')['requestXml']);
+        foreach ([fn()=>$old->claim('EDUC','request','new'),fn()=>$new->claim('PROD','server-id','reserved'),fn()=>(new F2ReplayJournal($target,str_repeat('k',32)))->recover('EDUC','tx-1')] as $attempt) {
+            try {
+                $attempt();
+                self::fail('Operacija mora biti odbijena.');
+            } catch (RuntimeException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+        self::assertSame($expected,F2ReplayJournal::migrateOffline($target,str_repeat('n',32),$rotated,str_repeat('r',32)));
+        self::assertSame($soap,(new F2ReplayJournal($rotated,str_repeat('r',32)))->recover('EDUC','tx-1')['requestXml']);
+    }
+
+    public function testIncompleteMigrationBlocksRuntimeAndResumes(): void
+    {
+        $source=$this->path.'/source';
+        $target=$this->path.'/target';
+        mkdir($source,0700);
+        mkdir($target,0700);
+        $soap=$this->request();
+        (new F2ReplayJournal($source,str_repeat('k',32)))->begin('EDUC','tx-1',$soap);
+        F2ReplayJournal::migrateOffline($source,str_repeat('k',32),$target,str_repeat('n',32));
+        // Recreate a pre-commit interruption at a durable record boundary.
+        unlink($target.'/.migration-complete');
+        unlink(glob($target.'/*/request.xml')[0]);
+        $new=new F2ReplayJournal($target,str_repeat('n',32));
+        try {
+            $new->recover('EDUC','tx-1');
+            self::fail('Nedovršeni cilj ne smije biti aktivan.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('migracija nije dovršena',$e->getMessage());
+        }
+        self::assertSame('ready',F2ReplayJournal::migrateOffline($source,str_repeat('k',32),$target,str_repeat('n',32))['state']);
+        self::assertSame($soap,$new->recover('EDUC','tx-1')['requestXml']);
+    }
+
+    public function testMigrationRejectsCorruptLegacyWithoutFreezingSource(): void
+    {
+        $source=$this->path.'/source';
+        $target=$this->path.'/target';
+        mkdir($source,0700);
+        mkdir($target,0700);
+        $old=new F2ReplayJournal($source);
+        $old->claim('EDUC','request','legacy');
+        file_put_contents(glob($source.'/*')[0].'/request.xml','corrupt');
+        try {
+            F2ReplayJournal::migrateOffline($source,null,$target,str_repeat('n',32));
+            self::fail('Oštećen zapis ne smije biti migriran.');
+        } catch (RuntimeException $e) {
+            self::assertFileDoesNotExist($source.'/.migration-out');
+            self::assertFileDoesNotExist($target.'/.migration-in');
+        }
+    }
 }

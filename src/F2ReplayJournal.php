@@ -11,6 +11,7 @@ final class F2ReplayJournal
     private const MAGIC = "BRF2J\x01\x00\x00";
     private const MAX = 16*1024*1024;
     private string $directory;
+    private bool $maintenance = false;
 
     public function __construct(string $directory, private ?string $encryptionKey = null, private bool $legacyReadOnly = false)
     {
@@ -28,6 +29,7 @@ final class F2ReplayJournal
     /** Atomski rezervira identifikator. Ne briše se nakon nepoznatog ishoda. */
     public function claim(string $environment,string $kind,string $identifier): void
     {
+        $this->assertWritable();
         if ($this->legacyReadOnly) {
             throw new RuntimeException('Dnevnik je otvoren samo za oporavak.');
         }
@@ -67,6 +69,7 @@ final class F2ReplayJournal
 
     private function requireEncryption(): void
     {
+        $this->assertWritable();
         if ($this->legacyReadOnly || $this->encryptionKey === null) {
             throw new RuntimeException('Za zapis F2 transakcije obvezan je 32-bajtni ključ šifriranja.');
         }
@@ -74,8 +77,8 @@ final class F2ReplayJournal
 
     private function aad(string $path): string
     {
-        if ($path === $this->directory.'/.key-check') {
-            return self::MAGIC."\0journal-key";
+        if (dirname($path) === $this->directory && str_starts_with(basename($path),'.')) {
+            return self::MAGIC."\0".(basename($path)==='.key-check'?'journal-key':basename($path));
         }
         return self::MAGIC.basename(dirname($path))."\0".basename($path);
     }
@@ -97,7 +100,11 @@ final class F2ReplayJournal
         if (!is_dir($directory) || is_link($directory) || $bytes === '' || strlen($bytes)>16*1024*1024) {
             throw new RuntimeException('Neispravan zapis F2 dnevnika.');
         }
-        $data = $this->encrypt($directory.'/'.$name,$bytes);
+        $this->publishBytes($directory,$name,$this->encrypt($directory.'/'.$name,$bytes));
+    }
+
+    private function publishBytes(string $directory,string $name,string $data): void
+    {
         $temp = $directory.'/.pending-'.bin2hex(random_bytes(16));
         $stream = @fopen($temp,'xb');
         if ($stream === false) {
@@ -233,6 +240,7 @@ final class F2ReplayJournal
     /** Local recovery only. No method resends or declares an uncertain outcome accepted. */
     public function recover(string $environment,string $id): array
     {
+        $this->assertReady();
         $dir=$this->path($environment,'request',$id);
         if (is_link($dir) || (file_exists($dir) && !is_dir($dir))) {
             throw new RuntimeException('Neispravan direktorij F2 transakcije.');
@@ -254,4 +262,166 @@ final class F2ReplayJournal
         }
         return ['state'=>'recorded','requestXml'=>$request,'responseXml'=>$response,'result'=>$result];
     }
+    private function markerExists(string $name): bool
+    {
+        $path=$this->directory.'/'.$name;
+        clearstatcache(true,$path);
+        if (is_link($path) || (file_exists($path) && !is_file($path))) {
+            throw new RuntimeException('Neispravan marker F2 migracije.');
+        }
+        return is_file($path);
+    }
+
+    private function assertReady(): void
+    {
+        if (!$this->maintenance && $this->markerExists('.migration-in')) {
+            if (!$this->markerExists('.migration-complete') ||
+                $this->read($this->directory.'/.migration-in')!==$this->read($this->directory.'/.migration-complete')) {
+                throw new RuntimeException('F2 migracija nije dovršena ili autentificirana.');
+            }
+        }
+    }
+
+    private function assertWritable(): void
+    {
+        if (!$this->maintenance) {
+            $this->assertReady();
+            if ($this->markerExists('.migration-out')) {
+                throw new RuntimeException('Izvorni F2 dnevnik je zamrznut za migraciju.');
+            }
+        }
+    }
+
+    /** Inventory includes empty reservations, never promotes orphaned pending files. */
+    private function inventory(): array
+    {
+        $result=[];
+        foreach (new \FilesystemIterator($this->directory,\FilesystemIterator::SKIP_DOTS) as $entry) {
+            $name=$entry->getFilename();
+            if ($entry->isLink()) {
+                throw new RuntimeException('Simbolička poveznica u F2 dnevniku.');
+            }
+            if (in_array($name,['.key-check','.migration-in','.migration-out','.migration-complete'],true)
+                || preg_match('/^\.pending-[a-f0-9]{32}$/D',$name)) {
+                if (!$entry->isFile()) {
+                    throw new RuntimeException('Neispravan metapodatak F2 dnevnika.');
+                }
+                continue;
+            }
+            if (!$entry->isDir() || !preg_match('/^[a-f0-9]{64}$/D',$name)) {
+                throw new RuntimeException('Nepoznata stavka F2 dnevnika.');
+            }
+            $records=[];
+            foreach (new \FilesystemIterator($entry->getPathname(),\FilesystemIterator::SKIP_DOTS) as $file) {
+                $filename=$file->getFilename();
+                if ($file->isLink() || !$file->isFile()) {
+                    throw new RuntimeException('Neispravna datoteka F2 transakcije.');
+                }
+                if (preg_match('/^\.pending-[a-f0-9]{32}$/D',$filename)) {
+                    continue;
+                }
+                if (!in_array($filename,['request.xml','response.xml','result.json'],true)) {
+                    throw new RuntimeException('Nepoznat zapis F2 transakcije.');
+                }
+                $bytes=$this->read($file->getPathname());
+                if ($bytes===null) {
+                    throw new RuntimeException('F2 zapis nestao je tijekom inventure.');
+                }
+                $records[$filename]=hash('sha256',$bytes);
+            }
+            ksort($records);
+            $result[$name]=$records;
+        }
+        ksort($result);
+        return $result;
+    }
+
+    /**
+     * Offline copy-and-verify migration. All fiscalization workers MUST be stopped.
+     * Source remains frozen and unchanged except for its durable migration marker.
+     * Same source/target and keys can resume an interrupted copy.
+     */
+    public static function migrateOffline(string $sourceDirectory,?string $sourceKey,string $targetDirectory,string $targetKey): array
+    {
+        $source=new self($sourceDirectory,$sourceKey,true);
+        $target=new self($targetDirectory,$targetKey);
+        $s=$source->directory;
+        $t=$target->directory;
+        if ($s===$t || str_starts_with($s,$t.DIRECTORY_SEPARATOR) || str_starts_with($t,$s.DIRECTORY_SEPARATOR)) {
+            throw new RuntimeException('Migracija zahtijeva odvojene privatne direktorije.');
+        }
+        // Authenticate a previously migrated source before bypassing its runtime guards.
+        $source->assertReady();
+        if ($source->markerExists('.key-check') && $source->read($s.'/.key-check')!=='Brendigo F2 journal key v1') {
+            throw new RuntimeException('Izvorni ključ dnevnika nije potvrđen.');
+        }
+        $source->maintenance=true;
+        $target->maintenance=true;
+        $inventory=$source->inventory();
+        $identity=hash('sha256',"Brendigo F2 migration v1\0".$s."\0".$t."\0".json_encode($inventory,JSON_THROW_ON_ERROR));
+        if ($source->markerExists('.migration-out')) {
+            if (file_get_contents($s.'/.migration-out')!==$identity) {
+                throw new RuntimeException('Izvor je zamrznut za drugu migraciju ili je izmijenjen.');
+            }
+        } else {
+            // Do not freeze the source for an unrelated/nonempty destination.
+            if (iterator_count(new \FilesystemIterator($t,\FilesystemIterator::SKIP_DOTS))!==0) {
+                throw new RuntimeException('Ciljni dnevnik mora biti prazan.');
+            }
+            $source->publishBytes($s,'.migration-out',$identity);
+        }
+        $source->syncDirectory($s);
+        if (!$target->markerExists('.migration-in')) {
+            // Only empty target or an orphaned unpublished temporary marker is acceptable.
+            foreach (new \FilesystemIterator($t,\FilesystemIterator::SKIP_DOTS) as $entry) {
+                if ($entry->isLink() || !$entry->isFile() || !preg_match('/^\.pending-[a-f0-9]{32}$/D',$entry->getFilename())) {
+                    throw new RuntimeException('Ciljni dnevnik nije spreman za migraciju.');
+                }
+            }
+            $target->publish($t,'.migration-in',$identity);
+        }
+        if ($target->read($t.'/.migration-in')!==$identity || $target->markerExists('.migration-out')) {
+            throw new RuntimeException('Cilj pripada drugoj migraciji.');
+        }
+        $target->ensureKey();
+        $existing=$target->inventory();
+        foreach ($existing as $name=>$records) {
+            if (!array_key_exists($name,$inventory) || array_diff_assoc($records,$inventory[$name])!==[]) {
+                throw new RuntimeException('Cilj sadrži neočekivane ili izmijenjene zapise.');
+            }
+        }
+        // A completed target must never be repaired or rewritten by a repeated migration.
+        if ($target->markerExists('.migration-complete')) {
+            if ($target->read($t.'/.migration-complete')!==$identity || $existing!==$inventory) {
+                throw new RuntimeException('Dovršeni cilj više nije identičan migraciji.');
+            }
+        } else {
+            foreach ($inventory as $name=>$records) {
+                $dir=$t.DIRECTORY_SEPARATOR.$name;
+                if (!array_key_exists($name,$existing)) {
+                    if (!@mkdir($dir,0700)) {
+                        throw new RuntimeException('Rezervacija nije prenesena.');
+                    }
+                    $target->syncDirectory($t);
+                }
+                foreach ($records as $filename=>$hash) {
+                    $bytes=$source->read($s.DIRECTORY_SEPARATOR.$name.DIRECTORY_SEPARATOR.$filename);
+                    if ($bytes===null || !hash_equals($hash,hash('sha256',$bytes))) {
+                        throw new RuntimeException('Izvor se promijenio tijekom migracije.');
+                    }
+                    if (!isset($existing[$name][$filename])) {
+                        $target->publish($dir,$filename,$bytes);
+                    }
+                }
+                $target->syncDirectory($dir);
+            }
+            if ($target->inventory()!==$inventory || $source->inventory()!==$inventory) {
+                throw new RuntimeException('Završna inventura migracije nije usklađena.');
+            }
+            $target->publish($t,'.migration-complete',$identity);
+        }
+        $target->syncDirectory($t);
+        return ['reservations'=>count($inventory),'records'=>array_sum(array_map('count',$inventory)),'state'=>'ready'];
+    }
+
 }
