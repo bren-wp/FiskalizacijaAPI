@@ -100,4 +100,43 @@ final class CertificateRevocationTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->ocsp()->assertGood(file_get_contents($this->dir.'/valid.pem'),file_get_contents($this->dir.'/root.pem'),$der);
     }
+    private function answerNonce(string $request): string
+    {
+        file_put_contents($this->dir.'/request.der',$request);
+        [$exit,$out,$err]=\Brendigo\Fiskalizacija\PkiProcess::run(['/usr/bin/openssl','ocsp',
+            '-index',$this->dir.'/index.txt','-rsigner',$this->dir.'/root.pem','-rkey',$this->dir.'/root.key',
+            '-CA',$this->dir.'/root.pem','-reqin',$this->dir.'/request.der','-nmin','10','-respout',$this->dir.'/response.der']);
+        self::assertSame(0,$exit,$err);
+        return file_get_contents($this->dir.'/response.der');
+    }
+
+    public function testRealNonceRoundTripAndDifferentRequestRejected(): void
+    {
+        $leaf=file_get_contents($this->dir.'/valid.pem');
+        $issuer=file_get_contents($this->dir.'/root.pem');
+        $verifier=$this->ocsp();
+        $request=$verifier->createRequest($leaf,$issuer);
+        $response=$this->answerNonce($request);
+        $verifier->assertMatchingNonce($request,$response,$issuer);
+        $verifier->assertGood($leaf,$issuer,$response);
+        $other=$verifier->createRequest($leaf,$issuer);
+        self::assertNotSame($request,$other);
+        $this->expectException(RuntimeException::class);
+        $verifier->assertMatchingNonce($other,$response,$issuer);
+    }
+
+    public function testMissingResponseNonceRejected(): void
+    {
+        $leaf=file_get_contents($this->dir.'/valid.pem');
+        $issuer=file_get_contents($this->dir.'/root.pem');
+        $verifier=$this->ocsp();
+        $this->expectException(RuntimeException::class);
+        $verifier->assertMatchingNonce($verifier->createRequest($leaf,$issuer),file_get_contents($this->dir.'/valid.ocsp.der'),$issuer);
+    }
+
+    public function testPrivatePkiDestinationRejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        new \Brendigo\Fiskalizacija\ApprovedPkiEndpoint('https://pki.example.com/ocsp','127.0.0.1');
+    }
 }

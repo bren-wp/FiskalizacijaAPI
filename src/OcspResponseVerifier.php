@@ -55,41 +55,10 @@ final class OcspResponseVerifier
             $command=[$this->binary,'ocsp','-issuer',$dir.'/issuer.pem','-cert',$dir.'/leaf.pem',
                 '-respin',$dir.'/response.der','-CAfile',$dir.'/roots.pem','-no-CApath','-no-CAstore',
                 '-verify_other',$dir.'/issuer.pem','-no_nonce','-validity_period','60','-status_age','3600','-auth_level','2'];
-            if (!function_exists('proc_open')) {
-                throw new RuntimeException('OCSP proces nije dostupan.');
-            }
-            $proc=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,['LC_ALL'=>'C']);
-            if (!is_resource($proc)) {
-                throw new RuntimeException('OCSP proces nije pokrenut.');
-            }
-            fclose($pipes[0]);
-            stream_set_blocking($pipes[1],false);
-            stream_set_blocking($pipes[2],false);
-            $out=''; $err=''; $exit=-1;
-            $deadline=hrtime(true)+10_000_000_000;
-            try {
-                do {
-                    $out.=fread($pipes[1],8192);
-                    $err.=fread($pipes[2],8192);
-                    if (strlen($out)+strlen($err)>65536 || hrtime(true)>$deadline) {
-                        proc_terminate($proc,9);
-                        throw new RuntimeException('OCSP provjera prekoračila je ograničenja.');
-                    }
-                    $status=proc_get_status($proc);
-                    if (!$status['running'] && $status['exitcode']>=0) {
-                        $exit=$status['exitcode'];
-                    }
-                    if ($status['running'] || !feof($pipes[1]) || !feof($pipes[2])) {
-                        usleep(10000);
-                    }
-                } while ($status['running'] || !feof($pipes[1]) || !feof($pipes[2]));
-            } finally {
-                fclose($pipes[1]); fclose($pipes[2]);
-                $close=proc_close($proc);
-            }
+            [$exit,$out,$err]=PkiProcess::run($command);
             // OpenSSL may warn about freshness without a nonzero exit; require exact positive output.
             $pattern='~\A'.preg_quote($dir.'/leaf.pem','~').': good\r?\n\s*This Update: ([^\r\n]+)\r?\n\s*Next Update: ([^\r\n]+)\s*\z~D';
-            if (($exit===-1?$close:$exit)!==0 || trim($err)!=='Response verify OK' || !preg_match($pattern,trim($out),$m)) {
+            if ($exit!==0 || trim($err)!=='Response verify OK' || !preg_match($pattern,trim($out),$m)) {
                 throw new RuntimeException('OCSP odgovor nije potvrdio valjan certifikat.');
             }
             $now=time();
@@ -103,5 +72,74 @@ final class OcspResponseVerifier
             }
             rmdir($dir);
         }
+    }
+    /** Generate a fresh nonce and retain exactly the sent request for verification. */
+    public function createRequest(string $leaf,string $issuer): string
+    {
+        $this->chainPolicy->assertValid($leaf);
+        if (openssl_x509_verify($leaf,$issuer)!==1 || strlen($issuer)>65536) {
+            throw new RuntimeException('OCSP izdavatelj ne odgovara certifikatu.');
+        }
+        $dir=sys_get_temp_dir().'/brendigo-ocsp-'.bin2hex(random_bytes(16));
+        if (!mkdir($dir,0700)) {
+            throw new RuntimeException('OCSP direktorij nije dostupan.');
+        }
+        try {
+            foreach (['leaf.pem'=>$leaf,'issuer.pem'=>$issuer] as $name=>$data) {
+                if (file_put_contents($dir.'/'.$name,$data)!==strlen($data)) {
+                    throw new RuntimeException('OCSP zapis nije uspio.');
+                }
+            }
+            [$exit,$out,$err]=PkiProcess::run([$this->binary,'ocsp','-issuer',$dir.'/issuer.pem','-cert',$dir.'/leaf.pem','-nonce','-reqout',$dir.'/request.der']);
+            $request=@file_get_contents($dir.'/request.der',false,null,0,65537);
+            if ($exit!==0 || trim($err)!=='' || $request===false || $request==='' || strlen($request)>65536) {
+                throw new RuntimeException('Generiranje OCSP zahtjeva nije uspjelo.');
+            }
+            return $request;
+        } finally {
+            foreach (glob($dir.'/*')?:[] as $file) { unlink($file); }
+            rmdir($dir);
+        }
+    }
+
+    public function assertMatchingNonce(string $request,string $der,string $issuer): void
+    {
+        if ($request==='' || strlen($request)>65536 || $der==='' || strlen($der)>1024*1024 || strlen($issuer)>65536
+            || openssl_x509_read($issuer)===false) {
+            throw new RuntimeException('Neispravan OCSP zahtjev ili odgovor.');
+        }
+        $dir=sys_get_temp_dir().'/brendigo-ocsp-'.bin2hex(random_bytes(16));
+        if (!mkdir($dir,0700)) {
+            throw new RuntimeException('OCSP direktorij nije dostupan.');
+        }
+        try {
+            foreach (['request.der'=>$request,'response.der'=>$der,'issuer.pem'=>$issuer,'roots.pem'=>$this->roots] as $name=>$data) {
+                if (file_put_contents($dir.'/'.$name,$data)!==strlen($data)) {
+                    throw new RuntimeException('OCSP zapis nije uspio.');
+                }
+            }
+            [$exit,$out,$err]=PkiProcess::run([$this->binary,'ocsp','-reqin',$dir.'/request.der','-req_text']);
+            if ($exit!==0 || trim($err)!=='' || preg_match_all('/^\s*OCSP Nonce:\s*$/m',$out)!==1) {
+                throw new RuntimeException('OCSP zahtjev nema jednoznačan nonce.');
+            }
+            // Do not add -cert here: it can generate another request and another nonce.
+            [$exit,$out,$err]=PkiProcess::run([$this->binary,'ocsp','-reqin',$dir.'/request.der','-respin',$dir.'/response.der',
+                '-CAfile',$dir.'/roots.pem','-no-CApath','-no-CAstore','-verify_other',$dir.'/issuer.pem','-auth_level','2']);
+            if ($exit!==0 || trim($out)!=='' || trim($err)!=='Response verify OK') {
+                throw new RuntimeException('OCSP nonce ili potpis nisu potvrđeni.');
+            }
+        } finally {
+            foreach (glob($dir.'/*')?:[] as $file) { unlink($file); }
+            rmdir($dir);
+        }
+    }
+
+    /** Fetches the response for an internally generated nonce and checks status separately. */
+    public function checkOnline(string $leaf,string $issuer,ApprovedPkiEndpoint $endpoint): void
+    {
+        $request=$this->createRequest($leaf,$issuer);
+        $response=$endpoint->request($request,'application/ocsp-response',1024*1024);
+        $this->assertMatchingNonce($request,$response,$issuer);
+        $this->assertGood($leaf,$issuer,$response);
     }
 }
