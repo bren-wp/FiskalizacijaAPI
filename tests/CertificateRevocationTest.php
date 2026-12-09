@@ -76,4 +76,28 @@ final class CertificateRevocationTest extends TestCase
         $this->expectException(RuntimeException::class);
         $policy->assertValid(file_get_contents($this->dir.'/valid.pem'));
     }
+    private function ocsp(): \Brendigo\Fiskalizacija\OcspResponseVerifier
+    {
+        return new \Brendigo\Fiskalizacija\OcspResponseVerifier('/usr/bin/openssl',$this->policy(),file_get_contents($this->dir.'/root.pem'));
+    }
+
+    public function testSignedOcspGoodAccepted(): void
+    {
+        $this->ocsp()->assertGood(file_get_contents($this->dir.'/valid.pem'),file_get_contents($this->dir.'/root.pem'),file_get_contents($this->dir.'/valid.ocsp.der'));
+        self::assertTrue(true);
+    }
+
+    public function testOcspForDifferentCertificateRejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->ocsp()->assertGood(file_get_contents($this->dir.'/valid.pem'),file_get_contents($this->dir.'/root.pem'),file_get_contents($this->dir.'/revoked.ocsp.der'));
+    }
+
+    public function testTamperedOcspRejected(): void
+    {
+        $der=file_get_contents($this->dir.'/valid.ocsp.der');
+        $der=substr($der,0,-1);
+        $this->expectException(RuntimeException::class);
+        $this->ocsp()->assertGood(file_get_contents($this->dir.'/valid.pem'),file_get_contents($this->dir.'/root.pem'),$der);
+    }
 }

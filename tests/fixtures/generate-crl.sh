@@ -45,3 +45,6 @@ done
 openssl ca -batch -config ca.cnf -revoke revoked.pem
 openssl ca -batch -config ca.cnf -gencrl -out current.crl.pem
 openssl ca -batch -config ca.cnf -gencrl -crl_lastupdate 20000101000000Z -crl_nextupdate 20000102000000Z -out expired.crl.pem
+
+openssl ocsp -index index.txt -rsigner root.pem -rkey root.key -CA root.pem -issuer root.pem -cert valid.pem -no_nonce -nmin 10 -respout valid.ocsp.der
+openssl ocsp -index index.txt -rsigner root.pem -rkey root.key -CA root.pem -issuer root.pem -cert revoked.pem -no_nonce -nmin 10 -respout revoked.ocsp.der

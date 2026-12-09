@@ -126,4 +126,4 @@ Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared
 - [AMS DNS discovery i MPS kandidati](docs/ams-mps-api.md)
 - [Lokalna CRL provjera opoziva](docs/certificate-revocation-api.md)
 
-F2 mrežno slanje zahtijeva izričitu CRL politiku za CIS i klijentske certifikate. OCSP i automatizirano osvježavanje CRL-a te autentifikacija MPS metapodataka ostaju otvoreni.
+F2 mrežno slanje zahtijeva izričitu CRL politiku za CIS i klijentske certifikate. Dostupna je lokalna OCSP DER provjera i ograničena SHA-256 autentifikacija MPS metapodataka. Automatsko osvježavanje CRL-a, mrežni OCSP, EV provjera i stvarna MPS interoperabilnost ostaju otvoreni.

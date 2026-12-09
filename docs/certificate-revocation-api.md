@@ -5,3 +5,7 @@
 `new FiscalResponsePolicy($cisCertificates,$cisCrlPolicy)` filtrira certifikate koji nisu prošli provjeru. F2 `sendPrepared()` obvezno zahtijeva obje politike, CIS i klijentsku (peti argument konstruktora `F2SoapClient`). Offline provjera i F1 postojeći API ostaju kompatibilni; F1 revokacija je opcionalna. Prije produkcije potrebni su stvarni EDUC testovi. Lokalni testovi koriste zasebnu privremenu CA, stvarne potpise CRL-a, opozvani i neopozvani certifikat te istekle liste. Nema stvarnih privatnih ključeva u repozitoriju.
 
 Referenca: https://docs.openssl.org/3.0/man1/openssl-verification-options/ i https://docs.openssl.org/3.0/man1/openssl-verify/.
+
+## OCSP DER provjera
+
+`OcspResponseVerifier($opensslPath,$chainPolicy,$trustedRootsPem)->assertGood($leafPem,$issuerPem,$responseDer)` provjerava prethodno pribavljen DER odgovor pomoću OpenSSL-a, s neovisno konfiguriranim korijenima povjerenja i postojećom CRL provjerom lanca. Zahtijeva odgovarajući certifikat, provjeren potpis odgovora, status good, thisUpdate unutar jednog sata (60 sekundi tolerancije budućeg vremena) i obvezan neistekli nextUpdate. Odbija upozorenja, nepoznati status, pogrešan certifikat i nevaljan odgovor. Ovo je lokalna provjera snapshot odgovora bez nonce korelacije; nema mrežnog dohvaćanja OCSP-a, automatskog osvježavanja CRL-a ni anti-rollback pohrane. OCSP još nije obvezno povezan s mrežnim F2 klijentom. Prije produkcije potrebna je stvarna provjera službenih izdavatelja i njihovih odgovora. Referenca: https://docs.openssl.org/3.1/man1/openssl-ocsp/.
