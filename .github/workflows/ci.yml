@@ -48,4 +48,5 @@ jobs:
       - run: vendor/bin/phpunit tests/HrSchematronTest.php
       - run: vendor/bin/phpunit tests/UblDocumentBuilderTest.php
       - run: vendor/bin/phpunit tests/F2XadesTest.php
+      - run: vendor/bin/phpunit tests/F2SoapClientTest.php
       - run: composer audit

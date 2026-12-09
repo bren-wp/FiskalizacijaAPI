@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+use Brendigo\Fiskalizacija\F2SoapClient;
+use Brendigo\Fiskalizacija\F2XadesSigner;
+use Brendigo\Fiskalizacija\FiscalResponsePolicy;
+use PHPUnit\Framework\TestCase;
+
+final class F2SoapClientTest extends TestCase
+{
+    private function credentials(): array
+    {
+        $key = openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr = openssl_csr_new(['commonName'=>'Brendigo test'],$key,['digest_alg'=>'sha256']);
+        $cert = openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        return [$key,$pem];
+    }
+
+    public function testAuthenticatedResponseReturnsServerIdSeparately(): void
+    {
+        [$key,$cert] = $this->credentials();
+        $ns = 'http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje';
+        $xml = '<f:EvidentirajNaplatuOdgovor xmlns:f="'.$ns.'" f:id="server-response"><f:datumVrijemeSlanja>2026-12-09T12:00:00.0000</f:datumVrijemeSlanja><f:Odgovor><f:idZahtjeva>123e4567-e89b-12d3-a456-426614174000</f:idZahtjeva><f:prihvacenZahtjev>true</f:prihvacenZahtjev></f:Odgovor></f:EvidentirajNaplatuOdgovor>';
+        $soap = F2XadesSigner::sign($xml,$key,$cert);
+        $client = new F2SoapClient(new FiscalResponsePolicy([$cert]));
+        $result = $client->authenticateResponse($soap,['namespace'=>$ns,'response'=>'EvidentirajNaplatuOdgovor','localId'=>'local-request']);
+        self::assertTrue($result['accepted']);
+        self::assertSame('local-request',$result['localId']);
+        self::assertSame('123e4567-e89b-12d3-a456-426614174000',$result['serverRequestId']);
+    }
+
+    public function testProductionRequiresExplicitOptIn(): void
+    {
+        [, $cert] = $this->credentials();
+        $this->expectException(RuntimeException::class);
+        new F2SoapClient(new FiscalResponsePolicy([$cert]),'PROD');
+    }
+
+    public function testUnknownOperationRejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        F2SoapClient::requestContext('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><Unknown xmlns="urn:unknown"/></s:Body></s:Envelope>');
+    }
+}

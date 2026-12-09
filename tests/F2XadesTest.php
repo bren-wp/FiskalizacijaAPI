@@ -18,7 +18,7 @@ final class F2XadesTest extends TestCase
 
     private function xml(): string
     {
-        return '<f:OvlastenjaFiskalizacijeZahtjev xmlns:f="http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje" f:id="request-1"><f:Zaglavlje><f:datumVrijemeSlanja>2026-12-09T12:00:00+01:00</f:datumVrijemeSlanja></f:Zaglavlje><f:oib>11111111119</f:oib></f:OvlastenjaFiskalizacijeZahtjev>';
+        return '<f:OvlastenjaFiskalizacijeZahtjev xmlns:f="http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje" f:id="request-1"><f:Zaglavlje><f:datumVrijemeSlanja>2026-12-09T12:00:00.0000</f:datumVrijemeSlanja></f:Zaglavlje><f:oib>11111111119</f:oib></f:OvlastenjaFiskalizacijeZahtjev>';
     }
 
     public function testRealSignedSchemaValidRequest(): void
