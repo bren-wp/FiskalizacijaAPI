@@ -36,7 +36,7 @@ $soap = F2ReportingBuilder::payments(
 // Pohranite točan SOAP i lokalni identifikator u trajni dnevnik.
 // Tek nakon toga i uz ovlašteni DEMO certifikat:
 // $journal = new F2ReplayJournal($privatePersistentDirectory, $journalKeyBytes);
-// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem], $cisCrlPolicy), 'EDUC', false, $journal, $clientCrlPolicy);
+// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem], null, $cisLivePki), 'EDUC', false, $journal, null, $clientLivePki);
 // $result = $client->sendPrepared($soap, $clientCertificatePem);
 ```
 
@@ -56,3 +56,5 @@ Odgovor za evidentiranje sadrži localId (lokalna oznaka), serverRequestId (CIS 
 Za sendPrepared() obvezan je F2ReplayJournal, četvrti argument konstruktora F2SoapClient. Operator stvara privatan lokalni trajni direktorij (0700), izvan web root-a, i konfigurira stabilan 32-bajtni slučajni ključ; isti direktorij moraju koristiti svi procesi istog integratora. Atomska rezervacija direktorija po SHA-256 identifikatoru blokira ponovljeno slanje lokalnog ID-a i već viđene autentificirane odgovore/CIS UUID. Oznake ostaju i nakon prekida ili pada procesa. Ne brišu se automatski. Lokalni prozor svježine odgovora je ±5 minuta po Europe/Zagreb vremenu; prijelaz ljetnog vremena može izazvati sigurno odbijanje. Dnevnik sada pohranjuje sadržaj zahtjeva i odgovora s AES-256-GCM autentificiranim šifriranjem, fsync sinkronizacijom i nepromjenjivim zapisima; vidi [transakcijski dnevnik](f2-transaction-journal.md). Testovi nestanka napajanja i distribuirano zaključavanje nisu potvrđeni. Nema kriptografske korelacije s lokalnim ID-em. Pozivatelj mora razriješiti nepoznati ishod. authenticateResponse() bez dnevnika ostaje samo offline provjera, ne zaštita od ponavljanja. Mrežno slanje bez dnevnika je blokirano.
 
 Za mrežno slanje obvezna je [lokalna CRL politika](certificate-revocation-api.md) za CIS i klijentski certifikat. OCSP, automatizirano osvježavanje i stvarni EDUC prihvat nisu potvrđeni.
+
+Od ovog ciklusa samo statična CRL politika nije dovoljna za mrežno slanje. Konfigurirajte [LivePkiPolicy i periodično osvježavanje](certificate-revocation-api.md) za klijentske i CIS certifikate. Stvarni mrežni PKI/EDUC prihvat nije potvrđen.

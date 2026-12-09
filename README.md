@@ -127,3 +127,5 @@ Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared
 - [Lokalna CRL provjera opoziva](docs/certificate-revocation-api.md)
 
 F2 mrežno slanje zahtijeva izričitu CRL politiku za CIS i klijentske certifikate. Dostupna je lokalna OCSP DER provjera i ograničena SHA-256 autentifikacija MPS metapodataka. Dostupan je HTTPS OCSP s nonceom i CRL spremište s monotonom provjerom i atomarnim osvježavanjem na poziv. Periodični scheduler, stvarni mrežni prihvat PKI servisa, EV provjera i stvarna MPS interoperabilnost ostaju otvoreni.
+
+Potpisani mrežni F1/F2 zahtjevi zahtijevaju `LivePkiPolicy` za klijentske i CIS certifikate. Statična CRL politika više nije dovoljna. `PkiRefreshScheduler::tick()` koristi potpisani nextUpdate; poziv se konfigurira u cron/systemd timeru integratora. Offline validacija i F1 Echo ostaju dostupni. Vidi [PKI konfiguraciju](docs/certificate-revocation-api.md).
