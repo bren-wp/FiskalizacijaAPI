@@ -380,8 +380,16 @@ final class CertificateRevocationTest extends TestCase
         }
         $store->recoverExternal($new);
         self::assertSame($meta,$store->currentMetadata());
+        try {
+            $external->advance($seed->currentMetadata());
+            self::fail('Vanjski autoritet ne smije vratiti staru granicu.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('Vanjsko PKI sidro',$e->getMessage());
+        }
+        unlink($remote.'/floor.json');
         $this->expectException(RuntimeException::class);
-        $external->advance($seed->currentMetadata());
+        $this->expectExceptionMessage('Vanjsko PKI sidro nije dostupno');
+        $store->currentPem();
     }
 
     public function testExternalAuthorityRejectsReplayAndWrongSigner(): void
@@ -397,6 +405,14 @@ final class CertificateRevocationTest extends TestCase
         $replay=$this->dir.'/replay.php';
         file_put_contents($replay,'<?php echo '.var_export($response,true).';');
         $client=new \Brendigo\Fiskalizacija\PkiExternalAnchor([PHP_BINARY,$replay],'test-issuer',openssl_pkey_get_details($key)['key']);
+        $wrongKey=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $wrong=new \Brendigo\Fiskalizacija\PkiExternalAnchor([PHP_BINARY,$replay],'test-issuer',openssl_pkey_get_details($wrongKey)['key']);
+        try {
+            $wrong->read();
+            self::fail('Pogrešan ključ autoriteta mora biti odbijen.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('Potpis vanjskog PKI sidra',$e->getMessage());
+        }
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('ne pripada zahtjevu');
         $client->read();

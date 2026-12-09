@@ -36,7 +36,7 @@ $soap = F2ReportingBuilder::payments(
 // Pohranite točan SOAP i lokalni identifikator u trajni dnevnik.
 // Tek nakon toga i uz ovlašteni DEMO certifikat:
 // $journal = new F2ReplayJournal($privatePersistentDirectory, $journalKeyBytes);
-// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem], null, $cisLivePki), 'EDUC', false, $journal, null, $clientLivePki);
+// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem], null, $cisLivePki), 'EDUC', false, $journal, null, $clientLivePki, $tlsPolicy);
 // $result = $client->sendPrepared($soap, $clientCertificatePem);
 ```
 
@@ -58,3 +58,5 @@ Za sendPrepared() obvezan je F2ReplayJournal, četvrti argument konstruktora F2S
 Za mrežno slanje obvezna je [lokalna CRL politika](certificate-revocation-api.md) za CIS i klijentski certifikat. OCSP, automatizirano osvježavanje i stvarni EDUC prihvat nisu potvrđeni.
 
 Od ovog ciklusa samo statična CRL politika nije dovoljna za mrežno slanje. Konfigurirajte [LivePkiPolicy i periodično osvježavanje](certificate-revocation-api.md) za klijentske i CIS certifikate. Stvarni mrežni PKI/EDUC prihvat nije potvrđen.
+
+TLS politika opoziva obvezna je kao sedmi argument mrežnog F2 klijenta. Offline priprema i verifikacija ne zahtijevaju mrežni TLS.
