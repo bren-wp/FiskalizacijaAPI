@@ -31,6 +31,30 @@ class ResponseParser
         }
     }
 
+    /**
+     * Vraća JIR tek nakon provjere potpisa i korelacije s poslanim zahtjevom.
+     * getJir() ostaje naslijeđeni parser i ne potvrđuje autentičnost.
+     */
+    public function getVerifiedJir(string $trustedPem, string $expectedMessageId): string
+    {
+        if ($expectedMessageId === '') {
+            throw new Exception('Nedostaje identifikator poslanog zahtjeva.');
+        }
+        // Revalidate the structure, even if a legacy caller modified the exposed DOM.
+        $snapshot = new self($this->document->saveXML());
+        $body = $snapshot->body();
+        if ($body->namespaceURI !== 'http://www.apis-it.hr/fin/2012/types/f73'
+            || $body->localName !== 'RacunOdgovor') {
+            throw new Exception('Neočekivana vrsta fiskalnog odgovora.');
+        }
+        ResponseSignatureVerifier::verify($body, $trustedPem);
+        $ids = $snapshot->query('/soap:Envelope/soap:Body/tns:RacunOdgovor/tns:Zaglavlje/tns:IdPoruke');
+        if ($ids->length !== 1 || !hash_equals($expectedMessageId, $ids->item(0)->textContent)) {
+            throw new Exception('Fiskalni odgovor ne odgovara poslanom zahtjevu.');
+        }
+        return $snapshot->getJir();
+    }
+
     public function getJir()
     {
         $query   = '/soap:Envelope/soap:Body/tns:RacunOdgovor/tns:Jir';
