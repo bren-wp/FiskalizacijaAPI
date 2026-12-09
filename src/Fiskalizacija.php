@@ -241,9 +241,23 @@ class Fiskalizacija
         $serializer = new XMLSerializer($request);
         $xml        = $serializer->toXml();
 
-        $soapMessage = $this->signXML($xml);
+        return $this->submitXml($xml);
+    }
 
-        return $this->sendSoap($soapMessage);
+    /**
+     * Prima XML poruku bilo koje operacije iz službenog F1 v1.10 ugovora.
+     * Echo se ne potpisuje; ostali zahtjevi prolaze validaciju, potpis i autentifikaciju.
+     */
+    public function submitXml(string $xml): ResponseParser
+    {
+        $soap = $this->plainXML($xml);
+        $context = FiscalResponsePolicy::requestContext($soap);
+        F1Operation::assertEndpoint($this->url, $context['operation']);
+        F1ContractValidator::validateSoap($soap);
+        if (!array_key_exists('echo', $context)) {
+            $soap = $this->signXML($xml);
+        }
+        return $this->sendSoap($soap);
     }
 
     public function certificateInfo()
