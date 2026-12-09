@@ -207,6 +207,15 @@ final class CrlRefreshStore
         return $this->accept($endpoint->request(null,'application/pkix-crl',16*1024*1024));
     }
 
+    /** Signed metadata for scheduling, even if the existing list has expired. */
+    public function currentMetadata(): ?array
+    {
+        return $this->locked(function (): ?array {
+            $der=$this->current();
+            return $der===null?null:$this->inspect($der);
+        });
+    }
+
     /** Always reauthenticate the stored list and its freshness before constructing a policy. */
     public function currentPem(): string
     {

@@ -26,7 +26,7 @@ final class F2SoapClient
     private string $endpoint;
     private string $environment;
 
-    public function __construct(private FiscalResponsePolicy $trustedCertificates, string $environment = 'EDUC', bool $enableProduction = false, private ?F2ReplayJournal $journal = null, private ?CertificateRevocationPolicy $clientRevocation = null)
+    public function __construct(private FiscalResponsePolicy $trustedCertificates, string $environment = 'EDUC', bool $enableProduction = false, private ?F2ReplayJournal $journal = null, private ?CertificateRevocationPolicy $clientRevocation = null, private ?LivePkiPolicy $clientPki = null)
     {
         $this->environment = $environment;
         if ($environment === 'EDUC') {
@@ -75,15 +75,16 @@ final class F2SoapClient
     {
         F2XadesVerifier::verify($soap,$clientCertificate);
         $context = self::requestContext($soap);
-        $this->trustedCertificates->activeCertificates();
         if ($this->journal === null) {
             throw new RuntimeException('Za mrežno slanje potreban je trajni F2 dnevnik.');
         }
-        $this->trustedCertificates->requireRevocation();
-        if ($this->clientRevocation === null) {
-            throw new RuntimeException('Za F2 mrežno slanje obvezna je provjera opoziva klijentskog certifikata.');
+        $this->trustedCertificates->requireLiveRevocation();
+        if ($this->clientPki === null) {
+            throw new RuntimeException('Za F2 mrežno slanje obvezna je klijentska OCSP/CRL politika.');
         }
-        $this->clientRevocation->assertValid($clientCertificate);
+        $this->clientRevocation?->assertValid($clientCertificate);
+        $this->clientPki->assertValid($clientCertificate);
+        $this->trustedCertificates->activeCertificates();
         $this->journal->begin($this->environment,$context['localId'],$soap);
         $ch = curl_init();
         if ($ch === false) {
@@ -94,7 +95,7 @@ final class F2SoapClient
         try {
             if (!curl_setopt_array($ch, [
                 CURLOPT_URL=>$this->endpoint, CURLOPT_POST=>true, CURLOPT_POSTFIELDS=>$soap,
-                CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS, CURLOPT_FOLLOWLOCATION=>false,
+                CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS, CURLOPT_FOLLOWLOCATION=>false, CURLOPT_PROXY=>'',
                 CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2, CURLOPT_SSLVERSION=>CURL_SSLVERSION_TLSv1_2,
                 CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>60, CURLOPT_RETURNTRANSFER=>false,
                 CURLOPT_HTTPHEADER=>['Content-Type: text/xml; charset=utf-8','SOAPAction: ""','Expect:'],

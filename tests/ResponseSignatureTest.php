@@ -216,4 +216,13 @@ final class ResponseSignatureTest extends TestCase
         $this->expectException(RuntimeException::class);
         $client->parseResponse($xml, 200, $this->request());
     }
+    public function testF1NetworkRejectsMissingRevocationBeforeNetwork(): void
+    {
+        [, $pem]=$this->fixture();
+        $client=new \Brendigo\Fiskalizacija\SoapClient(\Brendigo\Fiskalizacija\F1Operation::EDUC);
+        $client->setResponsePolicy(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$pem]));
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('provjere opoziva CIS');
+        $client->send($this->request());
+    }
 }

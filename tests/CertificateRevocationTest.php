@@ -183,4 +183,36 @@ final class CertificateRevocationTest extends TestCase
         }
         self::assertSame($valid,file_get_contents($this->dir.'/store/current.der'));
     }
+    public function testSchedulerSkipsCurrentSignedListAcrossInstances(): void
+    {
+        $store=$this->store();
+        $store->accept(file_get_contents($this->dir.'/current.crl.der'));
+        $scheduler=new \Brendigo\Fiskalizacija\PkiRefreshScheduler(['issuer'=>[
+            'store'=>$this->store(),
+            'endpoint'=>new \Brendigo\Fiskalizacija\ApprovedPkiEndpoint('https://pki.example.com/list.crl','8.8.8.8'),
+        ]],60);
+        self::assertSame('current',$scheduler->tick()['issuer']['state']);
+    }
+
+    public function testLivePolicyRejectsUnconfiguredCertificateBeforeNetwork(): void
+    {
+        $store=$this->store();
+        $store->accept(file_get_contents($this->dir.'/current.crl.der'));
+        $leaf=file_get_contents($this->dir.'/valid.pem');
+        $issuer=file_get_contents($this->dir.'/root.pem');
+        $policy=new \Brendigo\Fiskalizacija\LivePkiPolicy('/usr/bin/openssl',$issuer,[$store],[
+            openssl_x509_fingerprint($leaf,'sha256')=>['issuer'=>$issuer,'endpoint'=>new \Brendigo\Fiskalizacija\ApprovedPkiEndpoint('https://pki.example.com/ocsp','8.8.8.8')],
+        ]);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('OCSP responder');
+        $policy->assertValid(file_get_contents($this->dir.'/revoked.pem'));
+    }
+
+    public function testStaticCrlPolicyDoesNotSatisfyLiveTransport(): void
+    {
+        $leaf=file_get_contents($this->dir.'/valid.pem');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('OCSP/CRL');
+        (new FiscalResponsePolicy([$leaf],$this->policy()))->requireLiveRevocation();
+    }
 }

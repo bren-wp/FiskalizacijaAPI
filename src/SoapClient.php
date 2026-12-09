@@ -7,6 +7,14 @@ class SoapClient
     protected $url;
     protected $security;
     private ?FiscalResponsePolicy $responsePolicy = null;
+    private ?LivePkiPolicy $clientPki = null;
+    private ?string $clientCertificate = null;
+
+    public function setClientPki(LivePkiPolicy $policy, string $certificate): void
+    {
+        $this->clientPki = $policy;
+        $this->clientCertificate = $certificate;
+    }
 
     public function setResponsePolicy(?FiscalResponsePolicy $policy): void
     {
@@ -34,6 +42,27 @@ class SoapClient
             if ($this->responsePolicy === null) {
                 throw new \RuntimeException('Nedostaje pouzdana konfiguracija CIS certifikata.');
             }
+            $this->responsePolicy->requireLiveRevocation();
+            if ($this->clientPki === null || $this->clientCertificate === null) {
+                throw new \RuntimeException('Za F1 slanje obvezna je klijentska OCSP/CRL politika.');
+            }
+            F1ContractValidator::validateSoap($payload);
+            $doc = new \DOMDocument();
+            if (!$doc->loadXML($payload, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) || $doc->doctype !== null) {
+                throw new \RuntimeException('Neispravan F1 potpisani zahtjev.');
+            }
+            $xp = new \DOMXPath($doc);
+            $xp->registerNamespace('s', 'http://schemas.xmlsoap.org/soap/envelope/');
+            $xp->registerNamespace('ds', 'http://www.w3.org/2000/09/xmldsig#');
+            $root = $xp->query('/s:Envelope/s:Body/*')->item(0);
+            ResponseSignatureVerifier::verify($root, $this->clientCertificate);
+            $embedded = $xp->query('./ds:Signature/ds:KeyInfo/ds:X509Data/ds:X509Certificate', $root);
+            if ($embedded->length !== 1 || !openssl_x509_export($this->clientCertificate, $pem)
+                || preg_replace('/\s+/', '', $embedded->item(0)->textContent)
+                    !== preg_replace('/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s+/', '', $pem)) {
+                throw new \RuntimeException('F1 potpis ne sadrži konfigurirani klijentski certifikat.');
+            }
+            $this->clientPki->assertValid($this->clientCertificate);
             $this->responsePolicy->activeCertificates();
         }
         if (!in_array($this->security, ['SSL', 'TLS'], true)) {
@@ -67,6 +96,7 @@ class SoapClient
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROXY => '',
             CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8', 'SOAPAction: "'.$context['soapAction'].'"']
         ];
 
