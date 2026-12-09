@@ -5,3 +5,7 @@
 ## F2 SOAP transport
 
 `F2SoapClient::prepare()` potpisuje i validira svih pet vrsta XML zahtjeva bez slanja. Pozivatelj mora pohraniti točne bajtove i vlastiti ID prije `sendPrepared()`. Konstruktor koristi EDUC po zadanim postavkama; PROD zahtijeva izričito omogućavanje. TLS, fiksne službene adrese, ograničenje odgovora i provjera XAdES potpisa obvezni su. `idZahtjeva` dodjeljuje CIS pa se ne uspoređuje s lokalnim ID-jem; vezanje je na sinkroni HTTP poziv i očekivanu vrstu odgovora, bez dokaza zaštite od ponovljenog valjanog odgovora. Transport ne ponavlja zahtjev automatski. Stvarna EDUC/PROD interoperabilnost i revokacija nisu potvrđene; ne koristiti u produkciji prije verifikacije. API ne gradi automatski poslovne XML podatke iz UBL-a.
+
+## Strukturirano eIzvještavanje
+
+`F2ReportingBuilder::payments($records,$id,$key,$certificate)`, `rejections(...)` i `authorizations($oib,$id,$key,$certificate)` vraćaju potpisane i XSD-validirane SOAP poruke za ručno upravljanje slanjem. Naplata i odbijanje primaju 1–100 zapisa s nazivima polja službene XSD; iznosi su decimalni nizovi s dvije decimale, OIB se provjerava kontrolnom znamenkom. Ne podržava automatsko mapiranje isporuke bez eRačuna ni punu poslovnu provjeru rokova. Za preostale operacije koristi se priprema izvornog XML-a kroz F2SoapClient. U CI-ju se koriste samo lokalno generirani testni certifikati.
