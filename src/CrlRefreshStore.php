@@ -174,6 +174,9 @@ final class CrlRefreshStore
                     throw new RuntimeException('CRL rollback ili konflikt rednog broja.');
                 }
                 if ($cmp===0) {
+                    if ($this->checkpoint!==null) {
+                        $this->syncDirectory($this->checkpoint);
+                    }
                     $this->syncDirectory();
                     return $new;
                 }

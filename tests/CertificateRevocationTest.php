@@ -284,7 +284,13 @@ final class CertificateRevocationTest extends TestCase
         $this->expectException(RuntimeException::class);
         $store->recoverCheckpoint();
     }
-    public function testStrictTlsHandshakeWithStapledResponseAndCrl(): void
+    public static function tlsScenarios(): array
+    {
+        return ['signed staple'=>[true], 'missing staple'=>[false]];
+    }
+
+    /** @dataProvider tlsScenarios */
+    public function testStrictTlsHandshakeWithStapledResponseAndCrl(bool $staple): void
     {
         $store=$this->store();
         $store->accept(file_get_contents($this->dir.'/current.crl.der'));
@@ -296,8 +302,10 @@ final class CertificateRevocationTest extends TestCase
         $port=(int)substr(strrchr($address,':'),1);
         fclose($socket);
         $command=['/usr/bin/openssl','s_server','-accept','127.0.0.1:'.$port,
-            '-cert',$this->dir.'/valid.pem','-key',$this->dir.'/valid.key','-www',
-            '-status_file',$this->dir.'/valid.ocsp.der','-quiet'];
+            '-cert',$this->dir.'/valid.pem','-cert_chain',$this->dir.'/root.pem','-key',$this->dir.'/valid.key','-www','-quiet'];
+        if ($staple) {
+            array_push($command,'-status_file',$this->dir.'/valid.ocsp.der');
+        }
         $process=proc_open($command,[0=>['pipe','r'],1=>['file',$this->dir.'/tls-out.log','w'],2=>['file',$this->dir.'/tls-err.log','w']],$pipes);
         self::assertIsResource($process);
         try {
@@ -318,8 +326,15 @@ final class CertificateRevocationTest extends TestCase
                 self::assertTrue(curl_setopt_array($ch,[CURLOPT_PROXY=>'',CURLOPT_RESOLVE=>['valid:'.$port.':127.0.0.1'],
                     CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5]));
                 $ctx->apply($ch);
-                self::assertNotFalse(curl_exec($ch),curl_error($ch));
-                self::assertSame(200,curl_getinfo($ch,CURLINFO_HTTP_CODE));
+                $body=curl_exec($ch);
+                if ($staple) {
+                    self::assertNotFalse($body,curl_error($ch));
+                    self::assertSame(200,curl_getinfo($ch,CURLINFO_HTTP_CODE));
+                } else {
+                    self::assertFalse($body);
+                    self::assertSame(91,curl_errno($ch));
+                    self::assertSame(0,curl_getinfo($ch,CURLINFO_HTTP_CODE));
+                }
             } finally {
                 curl_close($ch);
                 $ctx->close();
