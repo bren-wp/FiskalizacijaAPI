@@ -74,6 +74,9 @@ final class F2ReplayJournal
 
     private function aad(string $path): string
     {
+        if ($path === $this->directory.'/.key-check') {
+            return self::MAGIC."\0journal-key";
+        }
         return self::MAGIC.basename(dirname($path))."\0".basename($path);
     }
 
@@ -161,6 +164,28 @@ final class F2ReplayJournal
         return substr($data,65);
     }
 
+    /** One key per journal; concurrent initializers must authenticate the same marker. */
+    private function ensureKey(): void
+    {
+        $this->requireEncryption();
+        $path=$this->directory.'/.key-check';
+        $expected='Brendigo F2 journal key v1';
+        if ($this->read($path)===null) {
+            try {
+                $this->publish($this->directory,'.key-check',$expected);
+            } catch (RuntimeException $e) {
+                // A concurrent process may have published the marker first.
+                if (!is_file($path) || is_link($path)) {
+                    throw $e;
+                }
+            }
+        }
+        if ($this->read($path)!==$expected) {
+            throw new RuntimeException('Ključ nije potvrđen za F2 dnevnik.');
+        }
+        $this->syncDirectory($this->directory);
+    }
+
     /** Reserve and persist the exact request BEFORE any network I/O. */
     public function begin(string $environment,string $id,string $soap): void
     {
@@ -168,6 +193,8 @@ final class F2ReplayJournal
         if (F2SoapClient::requestContext($soap)['localId']!==$id) {
             throw new RuntimeException('Identifikator zahtjeva nije usklađen s dnevnikom.');
         }
+        $this->path($environment,'request',$id);
+        $this->ensureKey();
         $this->claim($environment,'request',$id);
         $this->publish($this->path($environment,'request',$id),'request.xml',$soap);
     }
@@ -180,6 +207,7 @@ final class F2ReplayJournal
         if (is_link($dir) || $this->read($dir.'/request.xml')===null) {
             throw new RuntimeException('Nedostaje trajni izvorni zahtjev.');
         }
+        $this->ensureKey();
         $this->publish($dir,'response.xml',$soap);
     }
 
@@ -196,6 +224,7 @@ final class F2ReplayJournal
             || ($result['responseXml']??null)!==$candidate) {
             throw new RuntimeException('Rezultat ne odgovara trajno pohranjenom odgovoru.');
         }
+        $this->ensureKey();
         unset($result['responseXml']);
         $result['responseSha256']=hash('sha256',$candidate);
         $this->publish($dir,'result.json',json_encode($result,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));

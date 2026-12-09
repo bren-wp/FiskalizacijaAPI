@@ -33,10 +33,10 @@ final class F2TransactionJournalTest extends TestCase
         return [$key,$pem];
     }
 
-    private function request(): string
+    private function request(string $id='tx-1'): string
     {
         [$key,$pem]=$this->credentials();
-        return F2ReportingBuilder::authorizations(null,'tx-1',$key,$pem);
+        return F2ReportingBuilder::authorizations(null,$id,$key,$pem);
     }
 
     public function testUnknownOutcomeSurvivesReconstruction(): void
@@ -182,5 +182,33 @@ final class F2TransactionJournalTest extends TestCase
         }
         $this->expectException(RuntimeException::class);
         (new F2ReplayJournal($this->path,str_repeat('k',32)))->recover('EDUC','tx-1');
+    }
+    public function testWrongKeyCannotStartAnotherTransaction(): void
+    {
+        (new F2ReplayJournal($this->path,str_repeat('k',32)))->begin('EDUC','tx-1',$this->request());
+        $wrong=new F2ReplayJournal($this->path,str_repeat('x',32));
+        try {
+            $wrong->begin('EDUC','tx-2',$this->request('tx-2'));
+            self::fail('Pogrešan ključ ne smije otvoriti novu transakciju.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('Autentifikacija',$e->getMessage());
+        }
+        self::assertSame(['state'=>'not-found'],$wrong->recover('EDUC','tx-2'));
+        $correct=new F2ReplayJournal($this->path,str_repeat('k',32));
+        $correct->begin('EDUC','tx-2',$this->request('tx-2'));
+        self::assertSame('unknown',$correct->recover('EDUC','tx-2')['state']);
+    }
+
+    public function testModifiedCiphertextFailsAuthentication(): void
+    {
+        $journal=new F2ReplayJournal($this->path,str_repeat('k',32));
+        $journal->begin('EDUC','tx-1',$this->request());
+        $file=glob($this->path.'/*/request.xml')[0];
+        $raw=file_get_contents($file);
+        $raw[40]=chr(ord($raw[40])^1);
+        file_put_contents($file,$raw);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Autentifikacija');
+        $journal->recover('EDUC','tx-1');
     }
 }
