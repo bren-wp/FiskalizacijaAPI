@@ -104,15 +104,19 @@ final class AmsDiscovery
         }
     }
 
-    public static function metadataUrl(string $base,string $scheme,string $identifier,string $document='Invoice'): string
+    public static function documentIdentifier(string $document): string
     {
-        self::assertBase($base);
         if (!in_array($document,['Invoice','CreditNote'],true)) {
             throw new RuntimeException('Nepodržan MPS tip dokumenta.');
         }
-        $participant=self::SCHEME.'::'.self::participant($scheme,$identifier);
-        $type='busdox-docid-qns::urn:oasis:names:specification:ubl:schema:xsd:'.$document.'-2::'.$document
+        return 'urn:oasis:names:specification:ubl:schema:xsd:'.$document.'-2::'.$document
             .'##urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0::2.1';
-        return rtrim($base,'/').'/'.rawurlencode($participant).'/services/'.rawurlencode($type);
+    }
+
+    public static function metadataUrl(string $base,string $scheme,string $identifier,string $document='Invoice'): string
+    {
+        self::assertBase($base);
+        $participant=self::SCHEME.'::'.self::participant($scheme,$identifier);
+        return rtrim($base,'/').'/'.rawurlencode($participant).'/services/'.rawurlencode('busdox-docid-qns::'.self::documentIdentifier($document));
     }
 }

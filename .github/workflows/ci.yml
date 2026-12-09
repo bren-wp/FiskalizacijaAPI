@@ -55,4 +55,5 @@ jobs:
       - run: vendor/bin/phpunit tests/F2TransactionJournalTest.php
       - run: vendor/bin/phpunit tests/AmsDiscoveryTest.php
       - run: vendor/bin/phpunit tests/CertificateRevocationTest.php
+      - run: vendor/bin/phpunit tests/MpsMetadataTest.php
       - run: composer audit
