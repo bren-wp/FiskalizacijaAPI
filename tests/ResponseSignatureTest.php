@@ -160,4 +160,60 @@ final class ResponseSignatureTest extends TestCase
             self::assertSame(0, $client->calls);
         }
     }
+
+    public function testAuthenticatedParserCannotBeMutatedThroughDom(): void
+    {
+        [$xml, , $cert] = $this->fixture();
+        $client = $this->fiscalClient($xml);
+        $client->setTrustedCisCertificates([$cert]);
+        $parsed = $client->sendSoap($this->request());
+        $parsed->document()->getElementsByTagNameNS('*', 'Jir')->item(0)->textContent = '87654321-1234-1234-1234-123456789abc';
+        $parsed->body()->getElementsByTagNameNS('*', 'Jir')->item(0)->textContent = '87654321-1234-1234-1234-123456789abc';
+        $parsed->query('//tns:Jir')->item(0)->textContent = '87654321-1234-1234-1234-123456789abc';
+        self::assertSame('12345678-1234-1234-1234-123456789abc', $parsed->getJir());
+    }
+
+    public function testLowLevelParserRequiresOriginalRequest(): void
+    {
+        [$xml, , $cert] = $this->fixture();
+        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
+        $client->setResponsePolicy(new \Nticaric\Fiskalizacija\FiscalResponsePolicy([$cert]));
+        $this->expectException(RuntimeException::class);
+        $client->parseResponse($xml, 200);
+    }
+
+    public function testLowLevelParserRequiresTrust(): void
+    {
+        [$xml] = $this->fixture();
+        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
+        $this->expectException(RuntimeException::class);
+        $client->parseResponse($xml, 200, $this->request());
+    }
+
+    public function testLowLevelParserAcceptsAuthenticatedJir(): void
+    {
+        [$xml, , $cert] = $this->fixture();
+        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
+        $client->setResponsePolicy(new \Nticaric\Fiskalizacija\FiscalResponsePolicy([$cert]));
+        self::assertSame('12345678-1234-1234-1234-123456789abc', $client->parseResponse($xml, 200, $this->request())->getJir());
+    }
+
+    public function testLegacyParserCannotReturnRawFiscalResponse(): void
+    {
+        [$xml, , $cert] = $this->fixture();
+        $client = $this->fiscalClient($xml);
+        $client->setTrustedCisCertificates([$cert]);
+        $this->expectException(RuntimeException::class);
+        $client->parseResponse($xml, 200);
+    }
+
+    public function testLowLevelParserRejectsUnsignedResponse(): void
+    {
+        [$xml, , $cert] = $this->fixture();
+        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
+        $client->setResponsePolicy(new \Nticaric\Fiskalizacija\FiscalResponsePolicy([$cert]));
+        $xml = preg_replace('~<ds:Signature\b.*?</ds:Signature>~s', '', $xml);
+        $this->expectException(RuntimeException::class);
+        $client->parseResponse($xml, 200, $this->request());
+    }
 }
