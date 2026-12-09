@@ -42,4 +42,7 @@ jobs:
       - run: vendor/bin/phpunit tests/QRGeneratorTest.php
       - run: python3 scripts/import_f2_contracts.py --verify
       - run: vendor/bin/phpunit tests/F2SchemaTest.php
+      - name: Install local XSLT2 runtime
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends default-jre-headless libsaxonhe-java
+      - run: vendor/bin/phpunit tests/HrSchematronTest.php
       - run: composer audit

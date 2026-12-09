@@ -98,4 +98,16 @@ F2SchemaValidator::validateUbl($invoiceOrCreditNoteXml);
 F2SchemaValidator::validateFiscalSoap($soapXml);
 ```
 
-Ove metode obavljaju isključivo strukturnu XSD validaciju. Ne dokazuju HR CIUS/EXT poslovnu sukladnost, kriptografsku ispravnost potpisa, opoziv certifikata niti prihvat od Porezne uprave. Učitavanje Schematron pravila je dovršeno, njihovo izvršavanje XSLT2 engineom i cjeloviti F2 transport još nisu implementirani. Nema slanja podataka tijekom lokalnih testova.
+Ove metode obavljaju isključivo strukturnu XSD validaciju. Ne dokazuju HR CIUS/EXT poslovnu sukladnost, kriptografsku ispravnost potpisa, opoziv certifikata niti prihvat od Porezne uprave. Službena HR CIUS/EXT pravila mogu se izvršavati lokalnim XSLT2 procesorom; cjeloviti F2 transport još nije implementiran. Nema slanja podataka tijekom lokalnih testova.
+
+### HR CIUS/EXT lokalna validacija
+
+Instalirajte Java i Saxon HE (npr. Debian/Ubuntu: `default-jre-headless libsaxonhe-java`). Putanje su lokalna konfiguracija operatora, ne korisnički unos. Nije potreban mrežni servis. API prvo provjerava UBL XSD, zatim kompilira izvorni hrvatski Schematron s uključenim šifrarnikom i izvršava ga preko ISO SVRL compilera.
+
+```php
+$validator = new \Brendigo\Fiskalizacija\HrSchematronValidator('/usr/bin/java', '/usr/share/java/Saxon-HE.jar');
+$errors = $validator->violations($xml); // id, flag, location, message
+$validator->validate($xml); // iznimka kod neispravnog dokumenta
+```
+
+Ovo je izvršavanje dostavljenog hrvatskog Schematrona, ne potvrda svih EN16931 poslovnih pravila, potpisa ili stvarnog prihvata eRačuna. Nedostupan runtime ili neuspjelo izvršavanje rezultira iznimkom, ne prolazom. Izvor i licenca ISO compilera nalaze se u resources/schematron.
