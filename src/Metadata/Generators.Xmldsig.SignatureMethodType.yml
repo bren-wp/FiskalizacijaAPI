@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureMethodType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureMethodType:
     properties:
         algorithm:
             expose: true

@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing NaknadeType
@@ -11,7 +11,7 @@ namespace Nticaric\Fiskalizacija\Generators;
 class NaknadeType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\NaknadaType[] $naknada
+     * @var \Brendigo\Fiskalizacija\Generators\NaknadaType[] $naknada
      */
     private $naknada = [
         
@@ -21,9 +21,9 @@ class NaknadeType
      * Adds as naknada
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\NaknadaType $naknada
+     * @param \Brendigo\Fiskalizacija\Generators\NaknadaType $naknada
      */
-    public function addToNaknada(\Nticaric\Fiskalizacija\Generators\NaknadaType $naknada)
+    public function addToNaknada(\Brendigo\Fiskalizacija\Generators\NaknadaType $naknada)
     {
         $this->naknada[] = $naknada;
         return $this;
@@ -54,7 +54,7 @@ class NaknadeType
     /**
      * Gets as naknada
      *
-     * @return \Nticaric\Fiskalizacija\Generators\NaknadaType[]
+     * @return \Brendigo\Fiskalizacija\Generators\NaknadaType[]
      */
     public function getNaknada()
     {
@@ -64,7 +64,7 @@ class NaknadeType
     /**
      * Sets a new naknada
      *
-     * @param \Nticaric\Fiskalizacija\Generators\NaknadaType[] $naknada
+     * @param \Brendigo\Fiskalizacija\Generators\NaknadaType[] $naknada
      * @return self
      */
     public function setNaknada(array $naknada)

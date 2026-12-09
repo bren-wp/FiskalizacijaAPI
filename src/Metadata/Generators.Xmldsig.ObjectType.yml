@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\ObjectType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\ObjectType:
     properties:
         id:
             expose: true

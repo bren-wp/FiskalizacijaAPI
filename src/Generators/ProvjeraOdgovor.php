@@ -1,8 +1,8 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
-use Nticaric\Fiskalizacija\Generators\ProvjeraOdgovor\ProvjeraOdgovorAType;
+use Brendigo\Fiskalizacija\Generators\ProvjeraOdgovor\ProvjeraOdgovorAType;
 
 /**
  * Class representing ProvjeraOdgovor

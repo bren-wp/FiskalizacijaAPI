@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\GreskeType:
+Brendigo\Fiskalizacija\Generators\GreskeType:
     properties:
         greska:
             expose: true
@@ -13,4 +13,4 @@ Nticaric\Fiskalizacija\Generators\GreskeType:
                 inline: true
                 entry_name: Greska
                 namespace: 'http://www.apis-it.hr/fin/2012/types/f73'
-            type: array<Nticaric\Fiskalizacija\Generators\GreskaType>
+            type: array<Brendigo\Fiskalizacija\Generators\GreskaType>

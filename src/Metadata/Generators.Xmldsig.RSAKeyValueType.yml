@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\RSAKeyValueType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\RSAKeyValueType:
     properties:
         modulus:
             expose: true

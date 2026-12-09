@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfoType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\SignedInfoType:
     properties:
         id:
             expose: true
@@ -18,7 +18,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfoType:
             accessor:
                 getter: getCanonicalizationMethod
                 setter: setCanonicalizationMethod
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod
         signatureMethod:
             expose: true
             access_type: public_method
@@ -28,7 +28,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfoType:
             accessor:
                 getter: getSignatureMethod
                 setter: setSignatureMethod
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureMethod
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureMethod
         reference:
             expose: true
             access_type: public_method
@@ -42,4 +42,4 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfoType:
                 inline: true
                 entry_name: Reference
                 namespace: 'http://www.w3.org/2000/09/xmldsig#'
-            type: array<Nticaric\Fiskalizacija\Generators\Xmldsig\Reference>
+            type: array<Brendigo\Fiskalizacija\Generators\Xmldsig\Reference>

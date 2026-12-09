@@ -1,4 +1,4 @@
-<?php namespace Nticaric\Fiskalizacija;
+<?php namespace Brendigo\Fiskalizacija;
 
 use DOMDocument;
 use Exception;

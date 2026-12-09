@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\NaknadeType:
+Brendigo\Fiskalizacija\Generators\NaknadeType:
     properties:
         naknada:
             expose: true
@@ -13,4 +13,4 @@ Nticaric\Fiskalizacija\Generators\NaknadeType:
                 inline: true
                 entry_name: Naknada
                 namespace: 'http://www.apis-it.hr/fin/2012/types/f73'
-            type: array<Nticaric\Fiskalizacija\Generators\NaknadaType>
+            type: array<Brendigo\Fiskalizacija\Generators\NaknadaType>

@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtjevAType:
+Brendigo\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtjevAType:
     properties:
         id:
             expose: true
@@ -18,7 +18,7 @@ Nticaric\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtje
             accessor:
                 getter: getZaglavlje
                 setter: setZaglavlje
-            type: Nticaric\Fiskalizacija\Generators\ZaglavljeType
+            type: Brendigo\Fiskalizacija\Generators\ZaglavljeType
         prateciDokument:
             expose: true
             access_type: public_method
@@ -28,7 +28,7 @@ Nticaric\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtje
             accessor:
                 getter: getPrateciDokument
                 setter: setPrateciDokument
-            type: Nticaric\Fiskalizacija\Generators\PrateciDokumentType
+            type: Brendigo\Fiskalizacija\Generators\PrateciDokumentType
         signature:
             expose: true
             access_type: public_method
@@ -38,4 +38,4 @@ Nticaric\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtje
             accessor:
                 getter: getSignature
                 setter: setSignature
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\Signature
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\Signature

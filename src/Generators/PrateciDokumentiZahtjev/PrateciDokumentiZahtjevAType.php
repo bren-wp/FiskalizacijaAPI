@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\PrateciDokumentiZahtjev;
+namespace Brendigo\Fiskalizacija\Generators\PrateciDokumentiZahtjev;
 
 /**
  * Class representing PrateciDokumentiZahtjevAType
@@ -15,17 +15,17 @@ class PrateciDokumentiZahtjevAType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
+     * @var \Brendigo\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
      */
     private $zaglavlje = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\PrateciDokumentType $prateciDokument
+     * @var \Brendigo\Fiskalizacija\Generators\PrateciDokumentType $prateciDokument
      */
     private $prateciDokument = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature
      */
     private $signature = null;
 
@@ -58,7 +58,7 @@ class PrateciDokumentiZahtjevAType
     /**
      * Gets as zaglavlje
      *
-     * @return \Nticaric\Fiskalizacija\Generators\ZaglavljeType
+     * @return \Brendigo\Fiskalizacija\Generators\ZaglavljeType
      */
     public function getZaglavlje()
     {
@@ -68,10 +68,10 @@ class PrateciDokumentiZahtjevAType
     /**
      * Sets a new zaglavlje
      *
-     * @param \Nticaric\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
+     * @param \Brendigo\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
      * @return self
      */
-    public function setZaglavlje(\Nticaric\Fiskalizacija\Generators\ZaglavljeType $zaglavlje)
+    public function setZaglavlje(\Brendigo\Fiskalizacija\Generators\ZaglavljeType $zaglavlje)
     {
         $this->zaglavlje = $zaglavlje;
         return $this;
@@ -80,7 +80,7 @@ class PrateciDokumentiZahtjevAType
     /**
      * Gets as prateciDokument
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PrateciDokumentType
+     * @return \Brendigo\Fiskalizacija\Generators\PrateciDokumentType
      */
     public function getPrateciDokument()
     {
@@ -90,10 +90,10 @@ class PrateciDokumentiZahtjevAType
     /**
      * Sets a new prateciDokument
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PrateciDokumentType $prateciDokument
+     * @param \Brendigo\Fiskalizacija\Generators\PrateciDokumentType $prateciDokument
      * @return self
      */
-    public function setPrateciDokument(\Nticaric\Fiskalizacija\Generators\PrateciDokumentType $prateciDokument)
+    public function setPrateciDokument(\Brendigo\Fiskalizacija\Generators\PrateciDokumentType $prateciDokument)
     {
         $this->prateciDokument = $prateciDokument;
         return $this;
@@ -102,7 +102,7 @@ class PrateciDokumentiZahtjevAType
     /**
      * Gets as signature
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature
      */
     public function getSignature()
     {
@@ -112,10 +112,10 @@ class PrateciDokumentiZahtjevAType
     /**
      * Sets a new signature
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature
      * @return self
      */
-    public function setSignature(?\Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature = null)
+    public function setSignature(?\Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature = null)
     {
         $this->signature = $signature;
         return $this;

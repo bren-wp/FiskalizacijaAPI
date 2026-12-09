@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\PdvType:
+Brendigo\Fiskalizacija\Generators\PdvType:
     properties:
         porez:
             expose: true
@@ -13,4 +13,4 @@ Nticaric\Fiskalizacija\Generators\PdvType:
                 inline: true
                 entry_name: Porez
                 namespace: 'http://www.apis-it.hr/fin/2012/types/f73'
-            type: array<Nticaric\Fiskalizacija\Generators\PorezType>
+            type: array<Brendigo\Fiskalizacija\Generators\PorezType>

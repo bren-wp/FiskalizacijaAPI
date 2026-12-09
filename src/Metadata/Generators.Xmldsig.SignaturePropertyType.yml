@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\SignaturePropertyType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\SignaturePropertyType:
     properties:
         target:
             expose: true

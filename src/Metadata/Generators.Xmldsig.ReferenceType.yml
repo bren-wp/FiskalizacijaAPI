@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\ReferenceType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\ReferenceType:
     properties:
         id:
             expose: true
@@ -36,7 +36,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\ReferenceType:
             accessor:
                 getter: getTransforms
                 setter: setTransforms
-            type: array<Nticaric\Fiskalizacija\Generators\Xmldsig\Transform>
+            type: array<Brendigo\Fiskalizacija\Generators\Xmldsig\Transform>
             xml_list:
                 inline: false
                 entry_name: Transform
@@ -51,7 +51,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\ReferenceType:
             accessor:
                 getter: getDigestMethod
                 setter: setDigestMethod
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\DigestMethod
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\DigestMethod
         digestValue:
             expose: true
             access_type: public_method

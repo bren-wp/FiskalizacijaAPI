@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing KeyValueType
@@ -11,19 +11,19 @@ namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
 class KeyValueType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\DSAKeyValue $dSAKeyValue
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\DSAKeyValue $dSAKeyValue
      */
     private $dSAKeyValue = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\RSAKeyValue $rSAKeyValue
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\RSAKeyValue $rSAKeyValue
      */
     private $rSAKeyValue = null;
 
     /**
      * Gets as dSAKeyValue
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\DSAKeyValue
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\DSAKeyValue
      */
     public function getDSAKeyValue()
     {
@@ -33,10 +33,10 @@ class KeyValueType
     /**
      * Sets a new dSAKeyValue
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\DSAKeyValue $dSAKeyValue
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\DSAKeyValue $dSAKeyValue
      * @return self
      */
-    public function setDSAKeyValue(?\Nticaric\Fiskalizacija\Generators\Xmldsig\DSAKeyValue $dSAKeyValue = null)
+    public function setDSAKeyValue(?\Brendigo\Fiskalizacija\Generators\Xmldsig\DSAKeyValue $dSAKeyValue = null)
     {
         $this->dSAKeyValue = $dSAKeyValue;
         return $this;
@@ -45,7 +45,7 @@ class KeyValueType
     /**
      * Gets as rSAKeyValue
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\RSAKeyValue
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\RSAKeyValue
      */
     public function getRSAKeyValue()
     {
@@ -55,10 +55,10 @@ class KeyValueType
     /**
      * Sets a new rSAKeyValue
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\RSAKeyValue $rSAKeyValue
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\RSAKeyValue $rSAKeyValue
      * @return self
      */
-    public function setRSAKeyValue(?\Nticaric\Fiskalizacija\Generators\Xmldsig\RSAKeyValue $rSAKeyValue = null)
+    public function setRSAKeyValue(?\Brendigo\Fiskalizacija\Generators\Xmldsig\RSAKeyValue $rSAKeyValue = null)
     {
         $this->rSAKeyValue = $rSAKeyValue;
         return $this;

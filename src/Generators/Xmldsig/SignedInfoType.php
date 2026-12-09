@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing SignedInfoType
@@ -16,17 +16,17 @@ class SignedInfoType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod $canonicalizationMethod
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod $canonicalizationMethod
      */
     private $canonicalizationMethod = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureMethod $signatureMethod
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureMethod $signatureMethod
      */
     private $signatureMethod = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
      */
     private $reference = [
         
@@ -57,7 +57,7 @@ class SignedInfoType
     /**
      * Gets as canonicalizationMethod
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod
      */
     public function getCanonicalizationMethod()
     {
@@ -67,10 +67,10 @@ class SignedInfoType
     /**
      * Sets a new canonicalizationMethod
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod $canonicalizationMethod
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod $canonicalizationMethod
      * @return self
      */
-    public function setCanonicalizationMethod(\Nticaric\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod $canonicalizationMethod)
+    public function setCanonicalizationMethod(\Brendigo\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethod $canonicalizationMethod)
     {
         $this->canonicalizationMethod = $canonicalizationMethod;
         return $this;
@@ -79,7 +79,7 @@ class SignedInfoType
     /**
      * Gets as signatureMethod
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureMethod
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureMethod
      */
     public function getSignatureMethod()
     {
@@ -89,10 +89,10 @@ class SignedInfoType
     /**
      * Sets a new signatureMethod
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureMethod $signatureMethod
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureMethod $signatureMethod
      * @return self
      */
-    public function setSignatureMethod(\Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureMethod $signatureMethod)
+    public function setSignatureMethod(\Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureMethod $signatureMethod)
     {
         $this->signatureMethod = $signatureMethod;
         return $this;
@@ -102,9 +102,9 @@ class SignedInfoType
      * Adds as reference
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference $reference
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference $reference
      */
-    public function addToReference(\Nticaric\Fiskalizacija\Generators\Xmldsig\Reference $reference)
+    public function addToReference(\Brendigo\Fiskalizacija\Generators\Xmldsig\Reference $reference)
     {
         $this->reference[] = $reference;
         return $this;
@@ -135,7 +135,7 @@ class SignedInfoType
     /**
      * Gets as reference
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference[]
      */
     public function getReference()
     {
@@ -145,7 +145,7 @@ class SignedInfoType
     /**
      * Sets a new reference
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
      * @return self
      */
     public function setReference(array $reference)

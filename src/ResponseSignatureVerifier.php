@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Nticaric\Fiskalizacija;
+namespace Brendigo\Fiskalizacija;
 
 use DOMElement;
 use DOMXPath;

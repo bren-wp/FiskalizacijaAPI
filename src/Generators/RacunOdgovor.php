@@ -1,8 +1,8 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
-use Nticaric\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType;
+use Brendigo\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType;
 
 /**
  * Class representing RacunOdgovor

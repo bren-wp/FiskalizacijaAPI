@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Nticaric\Fiskalizacija\F1ContractValidator;
+use Brendigo\Fiskalizacija\F1ContractValidator;
 use PHPUnit\Framework\TestCase;
 
 final class F1ContractTest extends TestCase

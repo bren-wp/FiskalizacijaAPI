@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing ManifestType
@@ -16,7 +16,7 @@ class ManifestType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
      */
     private $reference = [
         
@@ -48,9 +48,9 @@ class ManifestType
      * Adds as reference
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference $reference
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference $reference
      */
-    public function addToReference(\Nticaric\Fiskalizacija\Generators\Xmldsig\Reference $reference)
+    public function addToReference(\Brendigo\Fiskalizacija\Generators\Xmldsig\Reference $reference)
     {
         $this->reference[] = $reference;
         return $this;
@@ -81,7 +81,7 @@ class ManifestType
     /**
      * Gets as reference
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference[]
      */
     public function getReference()
     {
@@ -91,7 +91,7 @@ class ManifestType
     /**
      * Sets a new reference
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Reference[] $reference
      * @return self
      */
     public function setReference(array $reference)

@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\SignaturePropertiesType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\SignaturePropertiesType:
     properties:
         id:
             expose: true
@@ -22,4 +22,4 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\SignaturePropertiesType:
                 inline: true
                 entry_name: SignatureProperty
                 namespace: 'http://www.w3.org/2000/09/xmldsig#'
-            type: array<Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureProperty>
+            type: array<Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureProperty>

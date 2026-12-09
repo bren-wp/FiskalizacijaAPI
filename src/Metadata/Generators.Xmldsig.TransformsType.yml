@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\TransformsType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\TransformsType:
     properties:
         transform:
             expose: true
@@ -13,4 +13,4 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\TransformsType:
                 inline: true
                 entry_name: Transform
                 namespace: 'http://www.w3.org/2000/09/xmldsig#'
-            type: array<Nticaric\Fiskalizacija\Generators\Xmldsig\Transform>
+            type: array<Brendigo\Fiskalizacija\Generators\Xmldsig\Transform>

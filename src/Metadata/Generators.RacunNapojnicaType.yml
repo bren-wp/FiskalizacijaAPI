@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
+Brendigo\Fiskalizacija\Generators\RacunNapojnicaType:
     properties:
         oib:
             expose: true
@@ -49,7 +49,7 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getBrRac
                 setter: setBrRac
-            type: Nticaric\Fiskalizacija\Generators\BrojRacunaType
+            type: Brendigo\Fiskalizacija\Generators\BrojRacunaType
         pdv:
             expose: true
             access_type: public_method
@@ -59,7 +59,7 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getPdv
                 setter: setPdv
-            type: array<Nticaric\Fiskalizacija\Generators\PorezType>
+            type: array<Brendigo\Fiskalizacija\Generators\PorezType>
             xml_list:
                 inline: false
                 entry_name: Porez
@@ -74,7 +74,7 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getPnp
                 setter: setPnp
-            type: array<Nticaric\Fiskalizacija\Generators\PorezType>
+            type: array<Brendigo\Fiskalizacija\Generators\PorezType>
             xml_list:
                 inline: false
                 entry_name: Porez
@@ -89,7 +89,7 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getOstaliPor
                 setter: setOstaliPor
-            type: array<Nticaric\Fiskalizacija\Generators\PorezOstaloType>
+            type: array<Brendigo\Fiskalizacija\Generators\PorezOstaloType>
             xml_list:
                 inline: false
                 entry_name: Porez
@@ -134,7 +134,7 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getNaknade
                 setter: setNaknade
-            type: array<Nticaric\Fiskalizacija\Generators\NaknadaType>
+            type: array<Brendigo\Fiskalizacija\Generators\NaknadaType>
             xml_list:
                 inline: false
                 entry_name: Naknada
@@ -219,7 +219,7 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getPrateciDokument
                 setter: setPrateciDokument
-            type: Nticaric\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType
+            type: Brendigo\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType
         napojnica:
             expose: true
             access_type: public_method
@@ -229,4 +229,4 @@ Nticaric\Fiskalizacija\Generators\RacunNapojnicaType:
             accessor:
                 getter: getNapojnica
                 setter: setNapojnica
-            type: Nticaric\Fiskalizacija\Generators\NapojnicaType
+            type: Brendigo\Fiskalizacija\Generators\NapojnicaType

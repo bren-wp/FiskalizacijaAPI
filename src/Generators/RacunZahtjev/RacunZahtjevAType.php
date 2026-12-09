@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\RacunZahtjev;
+namespace Brendigo\Fiskalizacija\Generators\RacunZahtjev;
 
 /**
  * Class representing RacunZahtjevAType
@@ -15,17 +15,17 @@ class RacunZahtjevAType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
+     * @var \Brendigo\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
      */
     private $zaglavlje = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\RacunType $racun
+     * @var \Brendigo\Fiskalizacija\Generators\RacunType $racun
      */
     private $racun = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature
      */
     private $signature = null;
 
@@ -63,7 +63,7 @@ class RacunZahtjevAType
     /**
      * Gets as zaglavlje
      *
-     * @return \Nticaric\Fiskalizacija\Generators\ZaglavljeType
+     * @return \Brendigo\Fiskalizacija\Generators\ZaglavljeType
      */
     public function getZaglavlje()
     {
@@ -73,10 +73,10 @@ class RacunZahtjevAType
     /**
      * Sets a new zaglavlje
      *
-     * @param \Nticaric\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
+     * @param \Brendigo\Fiskalizacija\Generators\ZaglavljeType $zaglavlje
      * @return self
      */
-    public function setZaglavlje(\Nticaric\Fiskalizacija\Generators\ZaglavljeType $zaglavlje)
+    public function setZaglavlje(\Brendigo\Fiskalizacija\Generators\ZaglavljeType $zaglavlje)
     {
         $this->zaglavlje = $zaglavlje;
         return $this;
@@ -85,7 +85,7 @@ class RacunZahtjevAType
     /**
      * Gets as racun
      *
-     * @return \Nticaric\Fiskalizacija\Generators\RacunType
+     * @return \Brendigo\Fiskalizacija\Generators\RacunType
      */
     public function getRacun()
     {
@@ -95,10 +95,10 @@ class RacunZahtjevAType
     /**
      * Sets a new racun
      *
-     * @param \Nticaric\Fiskalizacija\Generators\RacunType $racun
+     * @param \Brendigo\Fiskalizacija\Generators\RacunType $racun
      * @return self
      */
-    public function setRacun(\Nticaric\Fiskalizacija\Generators\RacunType $racun)
+    public function setRacun(\Brendigo\Fiskalizacija\Generators\RacunType $racun)
     {
         $this->racun = $racun;
         return $this;
@@ -107,7 +107,7 @@ class RacunZahtjevAType
     /**
      * Gets as signature
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature
      */
     public function getSignature()
     {
@@ -117,10 +117,10 @@ class RacunZahtjevAType
     /**
      * Sets a new signature
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature
      * @return self
      */
-    public function setSignature(?\Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature = null)
+    public function setSignature(?\Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature = null)
     {
         $this->signature = $signature;
         return $this;

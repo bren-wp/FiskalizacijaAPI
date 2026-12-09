@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValueType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\KeyValueType:
     properties:
         dSAKeyValue:
             expose: true
@@ -9,7 +9,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValueType:
             accessor:
                 getter: getDSAKeyValue
                 setter: setDSAKeyValue
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\DSAKeyValue
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\DSAKeyValue
         rSAKeyValue:
             expose: true
             access_type: public_method
@@ -19,4 +19,4 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValueType:
             accessor:
                 getter: getRSAKeyValue
                 setter: setRSAKeyValue
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\RSAKeyValue
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\RSAKeyValue

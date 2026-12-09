@@ -1,6 +1,6 @@
 <?php
 
-use Nticaric\Fiskalizacija\QRGenerator;
+use Brendigo\Fiskalizacija\QRGenerator;
 use PHPUnit\Framework\TestCase;
 
 class QRGeneratorTest extends TestCase

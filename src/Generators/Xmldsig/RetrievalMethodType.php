@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing RetrievalMethodType
@@ -21,7 +21,7 @@ class RetrievalMethodType
     private $type = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
      */
     private $transforms = null;
 
@@ -73,9 +73,9 @@ class RetrievalMethodType
      * Adds as transform
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform $transform
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform $transform
      */
-    public function addToTransforms(\Nticaric\Fiskalizacija\Generators\Xmldsig\Transform $transform)
+    public function addToTransforms(\Brendigo\Fiskalizacija\Generators\Xmldsig\Transform $transform)
     {
         $this->transforms[] = $transform;
         return $this;
@@ -106,7 +106,7 @@ class RetrievalMethodType
     /**
      * Gets as transforms
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[]
      */
     public function getTransforms()
     {
@@ -116,7 +116,7 @@ class RetrievalMethodType
     /**
      * Sets a new transforms
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
      * @return self
      */
     public function setTransforms(?array $transforms = null)

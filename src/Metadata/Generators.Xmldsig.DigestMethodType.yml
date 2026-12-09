@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\DigestMethodType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\DigestMethodType:
     properties:
         algorithm:
             expose: true

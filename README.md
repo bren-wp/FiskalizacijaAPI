@@ -13,6 +13,10 @@ PHP biblioteka za integraciju hrvatske fiskalizacije u poslovne aplikacije, s ci
 - 📱 JIR i QR kod za provjeru računa.
 - 🔗 F2.0: razvojni cilj, ne predstavljamo naslijeđeni B2C protokol kao implementaciju eRačuna.
 
+## Javni PHP API
+
+Namespace: Brendigo\Fiskalizacija. Composer paket: brendigo/fiskalizacija. Postojeće integracije moraju ažurirati PHP use deklaracije; stari namespace nije registriran kao alias.
+
 ## Instalacija iz izvornog koda
 
 ```bash
@@ -39,7 +43,7 @@ docs/                Dokumentacija i brending
 
 Ne pohranjujte privatne ključeve, certifikate ni lozinke u Git. Za integracijske testove koristite isključivo EDUC/DEMO certifikat i testne podatke. Produkcijska sukladnost nije potvrđena. Aktualne službene sheme i cjelovita F2.0 implementacija preduvjeti su stabilnog izdanja.
 
-[Regulatorna matrica i službeni izvori](docs/usklađenost.md) · [Autorska prava](NOTICE.md) · [Licenca](LICENSE)
+[Regulatorna matrica i službeni izvori](docs/usklađenost.md) · [Licencne obavijesti](NOTICE.md) · [Licenca](LICENSE)
 
 
 ### Obvezna autentifikacija odgovora (F1.0)
@@ -47,7 +51,7 @@ Ne pohranjujte privatne ključeve, certifikate ni lozinke u Git. Za integracijsk
 Za fiskalne zahtjeve preko `Fiskalizacija::sendSoap()` i `signAndSend()` potrebno je konfigurirati neovisno pribavljene **CIS aplikacijske certifikate za potpis odgovora**, zasebno za EDUC i PROD. TLS poslužiteljski certifikat i klijentski PKCS#12 nisu zamjena za njih.
 
 ```php
-$api = new \Nticaric\Fiskalizacija\Fiskalizacija(
+$api = new \Brendigo\Fiskalizacija\Fiskalizacija(
     $clientCertificatePath,
     $clientCertificatePassword,
     'TLS',

@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\ZaglavljeOdgovorType:
+Brendigo\Fiskalizacija\Generators\ZaglavljeOdgovorType:
     properties:
         idPoruke:
             expose: true

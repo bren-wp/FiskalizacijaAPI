@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\PorezOstaloType:
+Brendigo\Fiskalizacija\Generators\PorezOstaloType:
     properties:
         naziv:
             expose: true

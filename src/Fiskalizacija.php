@@ -1,19 +1,19 @@
-<?php namespace Nticaric\Fiskalizacija;
+<?php namespace Brendigo\Fiskalizacija;
 
 /**
  *
  * PHP API za fiskalizaciju računa
  *
  * @version 1.0
- * @author Nenad Tičarić <nticaric@gmail.com>
+ * @maintainer Brendigo
  * @project Fiskalizacija
  */
 
 use DOMDocument;
 use DOMElement;
 use Exception;
-use Nticaric\Fiskalizacija\SoapClient;
-use Nticaric\Fiskalizacija\XMLSerializer;
+use Brendigo\Fiskalizacija\SoapClient;
+use Brendigo\Fiskalizacija\XMLSerializer;
 
 class Fiskalizacija
 {

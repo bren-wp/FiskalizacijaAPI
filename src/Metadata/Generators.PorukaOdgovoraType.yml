@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\PorukaOdgovoraType:
+Brendigo\Fiskalizacija\Generators\PorukaOdgovoraType:
     properties:
         sifraPoruke:
             expose: true

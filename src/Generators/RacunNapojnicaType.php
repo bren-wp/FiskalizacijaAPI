@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing RacunNapojnicaType
@@ -41,21 +41,21 @@ class RacunNapojnicaType
     /**
      * Broj racuna.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\BrojRacunaType $brRac
+     * @var \Brendigo\Fiskalizacija\Generators\BrojRacunaType $brRac
      */
     private $brRac = null;
 
     /**
      * Porez na dodanu vrijednost.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorezType[] $pdv
+     * @var \Brendigo\Fiskalizacija\Generators\PorezType[] $pdv
      */
     private $pdv = null;
 
     /**
      * Porez na potrosnju.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorezType[] $pnp
+     * @var \Brendigo\Fiskalizacija\Generators\PorezType[] $pnp
      */
     private $pnp = null;
 
@@ -64,7 +64,7 @@ class RacunNapojnicaType
      *  Navode se ostali porezi koji se mogu pojaviti na racunu osim PDV-a i poreza na potrosnju.
      *  Npr. porez na luksuz.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
+     * @var \Brendigo\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
      */
     private $ostaliPor = null;
 
@@ -95,7 +95,7 @@ class RacunNapojnicaType
     /**
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\NaknadaType[] $naknade
+     * @var \Brendigo\Fiskalizacija\Generators\NaknadaType[] $naknade
      */
     private $naknade = null;
 
@@ -158,7 +158,7 @@ class RacunNapojnicaType
     private $specNamj = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument
+     * @var \Brendigo\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument
      */
     private $prateciDokument = null;
 
@@ -166,7 +166,7 @@ class RacunNapojnicaType
      * Podaci o napojnici, ima iznos napojnice i nacin plaćanja (moguce vrijednosti su G - gotovina, K - kartice, C - cek, T - transakcijski racun, O – ostalo)
      *  U slucaju vise napojnica po jednom racunu, uzima se kao vazeca samo zadnja poslana.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\NapojnicaType $napojnica
+     * @var \Brendigo\Fiskalizacija\Generators\NapojnicaType $napojnica
      */
     private $napojnica = null;
 
@@ -279,7 +279,7 @@ class RacunNapojnicaType
      *
      * Broj racuna.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\BrojRacunaType
+     * @return \Brendigo\Fiskalizacija\Generators\BrojRacunaType
      */
     public function getBrRac()
     {
@@ -291,10 +291,10 @@ class RacunNapojnicaType
      *
      * Broj racuna.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\BrojRacunaType $brRac
+     * @param \Brendigo\Fiskalizacija\Generators\BrojRacunaType $brRac
      * @return self
      */
-    public function setBrRac(\Nticaric\Fiskalizacija\Generators\BrojRacunaType $brRac)
+    public function setBrRac(\Brendigo\Fiskalizacija\Generators\BrojRacunaType $brRac)
     {
         $this->brRac = $brRac;
         return $this;
@@ -306,9 +306,9 @@ class RacunNapojnicaType
      * Porez na dodanu vrijednost.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType $porez
      */
-    public function addToPdv(\Nticaric\Fiskalizacija\Generators\PorezType $porez)
+    public function addToPdv(\Brendigo\Fiskalizacija\Generators\PorezType $porez)
     {
         $this->pdv[] = $porez;
         return $this;
@@ -345,7 +345,7 @@ class RacunNapojnicaType
      *
      * Porez na dodanu vrijednost.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezType[]
      */
     public function getPdv()
     {
@@ -357,7 +357,7 @@ class RacunNapojnicaType
      *
      * Porez na dodanu vrijednost.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType[] $pdv
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType[] $pdv
      * @return self
      */
     public function setPdv(?array $pdv = null)
@@ -372,9 +372,9 @@ class RacunNapojnicaType
      * Porez na potrosnju.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType $porez
      */
-    public function addToPnp(\Nticaric\Fiskalizacija\Generators\PorezType $porez)
+    public function addToPnp(\Brendigo\Fiskalizacija\Generators\PorezType $porez)
     {
         $this->pnp[] = $porez;
         return $this;
@@ -411,7 +411,7 @@ class RacunNapojnicaType
      *
      * Porez na potrosnju.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezType[]
      */
     public function getPnp()
     {
@@ -423,7 +423,7 @@ class RacunNapojnicaType
      *
      * Porez na potrosnju.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType[] $pnp
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType[] $pnp
      * @return self
      */
     public function setPnp(?array $pnp = null)
@@ -440,9 +440,9 @@ class RacunNapojnicaType
      *  Npr. porez na luksuz.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezOstaloType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezOstaloType $porez
      */
-    public function addToOstaliPor(\Nticaric\Fiskalizacija\Generators\PorezOstaloType $porez)
+    public function addToOstaliPor(\Brendigo\Fiskalizacija\Generators\PorezOstaloType $porez)
     {
         $this->ostaliPor[] = $porez;
         return $this;
@@ -485,7 +485,7 @@ class RacunNapojnicaType
      *  Navode se ostali porezi koji se mogu pojaviti na racunu osim PDV-a i poreza na potrosnju.
      *  Npr. porez na luksuz.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezOstaloType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezOstaloType[]
      */
     public function getOstaliPor()
     {
@@ -499,7 +499,7 @@ class RacunNapojnicaType
      *  Navode se ostali porezi koji se mogu pojaviti na racunu osim PDV-a i poreza na potrosnju.
      *  Npr. porez na luksuz.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
+     * @param \Brendigo\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
      * @return self
      */
     public function setOstaliPor(?array $ostaliPor = null)
@@ -598,9 +598,9 @@ class RacunNapojnicaType
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\NaknadaType $naknada
+     * @param \Brendigo\Fiskalizacija\Generators\NaknadaType $naknada
      */
-    public function addToNaknade(\Nticaric\Fiskalizacija\Generators\NaknadaType $naknada)
+    public function addToNaknade(\Brendigo\Fiskalizacija\Generators\NaknadaType $naknada)
     {
         $this->naknade[] = $naknada;
         return $this;
@@ -637,7 +637,7 @@ class RacunNapojnicaType
      *
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\NaknadaType[]
+     * @return \Brendigo\Fiskalizacija\Generators\NaknadaType[]
      */
     public function getNaknade()
     {
@@ -649,7 +649,7 @@ class RacunNapojnicaType
      *
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\NaknadaType[] $naknade
+     * @param \Brendigo\Fiskalizacija\Generators\NaknadaType[] $naknade
      * @return self
      */
     public function setNaknade(?array $naknade = null)
@@ -861,7 +861,7 @@ class RacunNapojnicaType
     /**
      * Gets as prateciDokument
      *
-     * @return \Nticaric\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType
+     * @return \Brendigo\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType
      */
     public function getPrateciDokument()
     {
@@ -871,10 +871,10 @@ class RacunNapojnicaType
     /**
      * Sets a new prateciDokument
      *
-     * @param \Nticaric\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument
+     * @param \Brendigo\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument
      * @return self
      */
-    public function setPrateciDokument(?\Nticaric\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument = null)
+    public function setPrateciDokument(?\Brendigo\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument = null)
     {
         $this->prateciDokument = $prateciDokument;
         return $this;
@@ -886,7 +886,7 @@ class RacunNapojnicaType
      * Podaci o napojnici, ima iznos napojnice i nacin plaćanja (moguce vrijednosti su G - gotovina, K - kartice, C - cek, T - transakcijski racun, O – ostalo)
      *  U slucaju vise napojnica po jednom racunu, uzima se kao vazeca samo zadnja poslana.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\NapojnicaType
+     * @return \Brendigo\Fiskalizacija\Generators\NapojnicaType
      */
     public function getNapojnica()
     {
@@ -899,10 +899,10 @@ class RacunNapojnicaType
      * Podaci o napojnici, ima iznos napojnice i nacin plaćanja (moguce vrijednosti su G - gotovina, K - kartice, C - cek, T - transakcijski racun, O – ostalo)
      *  U slucaju vise napojnica po jednom racunu, uzima se kao vazeca samo zadnja poslana.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\NapojnicaType $napojnica
+     * @param \Brendigo\Fiskalizacija\Generators\NapojnicaType $napojnica
      * @return self
      */
-    public function setNapojnica(\Nticaric\Fiskalizacija\Generators\NapojnicaType $napojnica)
+    public function setNapojnica(\Brendigo\Fiskalizacija\Generators\NapojnicaType $napojnica)
     {
         $this->napojnica = $napojnica;
         return $this;

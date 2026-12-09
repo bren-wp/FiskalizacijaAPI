@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\RacunNapojnicaType;
+namespace Brendigo\Fiskalizacija\Generators\RacunNapojnicaType;
 
 /**
  * Class representing PrateciDokumentAType

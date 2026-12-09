@@ -1,4 +1,4 @@
-<?php namespace Nticaric\Fiskalizacija\Generators;
+<?php namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing EchoRequest

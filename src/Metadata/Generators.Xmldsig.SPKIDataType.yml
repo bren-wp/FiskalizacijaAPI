@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\SPKIDataType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\SPKIDataType:
     properties:
         sPKISexp:
             expose: true

@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\NapojnicaType:
+Brendigo\Fiskalizacija\Generators\NapojnicaType:
     properties:
         iznosNapojnice:
             expose: true
