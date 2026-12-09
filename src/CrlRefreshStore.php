@@ -14,7 +14,7 @@ final class CrlRefreshStore
     private string $binary;
     private ?string $checkpoint=null;
 
-    public function __construct(string $directory,string $openssl,private string $issuer,?string $checkpointDirectory=null)
+    public function __construct(string $directory,string $openssl,private string $issuer,?string $checkpointDirectory=null,private ?PkiExternalAnchor $externalAnchor=null)
     {
         $path=realpath($directory);
         $binary=realpath($openssl);
@@ -27,6 +27,9 @@ final class CrlRefreshStore
             || !str_contains($cert['extensions']['keyUsage']??'','CRL Sign')
             || $cert['validFrom_time_t']>time() || $cert['validTo_time_t']<=time()) {
             throw new RuntimeException('Neispravna CRL konfiguracija.');
+        }
+        if ($externalAnchor!==null && $checkpointDirectory===null) {
+            throw new RuntimeException('Vanjsko PKI sidro zahtijeva lokalnu kontrolnu pohranu.');
         }
         $this->directory=$path;
         $this->binary=$binary;
@@ -181,6 +184,7 @@ final class CrlRefreshStore
                     return $new;
                 }
             }
+            $this->externalAnchor?->advance($new);
             if ($this->checkpoint!==null) {
                 // Commit the floor first; a crash before cache publication is recoverable.
                 $this->publish($this->checkpoint,$der);
@@ -243,6 +247,7 @@ final class CrlRefreshStore
                     throw new RuntimeException('CRL rollback pri upisu kontrolne pohrane.');
                 }
             }
+            $this->externalAnchor?->assertCurrent($meta);
             $this->publish($this->checkpoint,$trustedDer);
             $this->publish($this->directory,$trustedDer);
         });
@@ -266,6 +271,10 @@ final class CrlRefreshStore
         if ($this->checkpoint!==null && $der!==$this->floor()) {
             throw new RuntimeException('CRL cache ne odgovara neovisnoj kontrolnoj pohrani.');
         }
+        if ($this->externalAnchor!==null) {
+            if ($der===null) { throw new RuntimeException('Nedostaje CRL za vanjsko PKI sidro.'); }
+            $this->externalAnchor->assertCurrent($this->inspect($der));
+        }
         return $der;
     }
 
@@ -278,6 +287,7 @@ final class CrlRefreshStore
             }
             $der=$this->floor();
             $meta=$this->inspect($der);
+            $this->externalAnchor?->assertCurrent($meta);
             $cache=$this->current();
             if ($cache!==null) {
                 $old=$this->inspect($cache);
@@ -286,6 +296,25 @@ final class CrlRefreshStore
                     throw new RuntimeException('CRL kontrolna pohrana starija je od cachea.');
                 }
             }
+            $this->publish($this->directory,$der);
+        });
+    }
+
+    /** Restore both local copies from an independently acquired DER matching the external floor. */
+    public function recoverExternal(string $der): void
+    {
+        $this->locked(function () use ($der): void {
+            if ($this->externalAnchor===null || $this->checkpoint===null) {
+                throw new RuntimeException('Vanjsko PKI sidro nije konfigurirano.');
+            }
+            $meta=$this->inspect($der);
+            $this->externalAnchor->assertCurrent($meta);
+            foreach ([$this->current(),$this->current($this->checkpoint)] as $local) {
+                if ($local!==null) {
+                    PkiAnchorProtocol::assertAdvance($this->inspect($local),$meta);
+                }
+            }
+            $this->publish($this->checkpoint,$der);
             $this->publish($this->directory,$der);
         });
     }

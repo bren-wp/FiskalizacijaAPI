@@ -345,4 +345,60 @@ final class CertificateRevocationTest extends TestCase
             proc_close($process);
         }
     }
+    public function testExternalAuthorityRejectsRestoringBothLocalCopies(): void
+    {
+        $cache=$this->dir.'/cache'; $floor=$this->dir.'/floor'; $remote=$this->dir.'/authority';
+        mkdir($cache,0700); mkdir($floor,0700); mkdir($remote,0700);
+        $issuer=file_get_contents($this->dir.'/root.pem');
+        $old=file_get_contents($this->dir.'/current.crl.der');
+        $new=file_get_contents($this->dir.'/newer.crl.der');
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        self::assertTrue(openssl_pkey_export($key,$pem));
+        $public=openssl_pkey_get_details($key)['key'];
+        $keyFile=$this->dir.'/anchor.key';
+        file_put_contents($keyFile,$pem);
+        chmod($keyFile,0600);
+        $authority=new \Brendigo\Fiskalizacija\PkiAnchorAuthority($remote,'test-issuer',$pem);
+        $seed=$this->store();
+        $authority->initialize($seed->accept($old));
+        $config=$this->dir.'/anchor-config.php';
+        file_put_contents($config,'<?php require '.var_export(dirname(__DIR__).'/vendor/autoload.php',true).'; return new \Brendigo\Fiskalizacija\PkiAnchorAuthority('
+            .var_export($remote,true).', "test-issuer", file_get_contents('.var_export($keyFile,true).'));');
+        chmod($config,0600);
+        $external=new \Brendigo\Fiskalizacija\PkiExternalAnchor([PHP_BINARY,dirname(__DIR__).'/scripts/pki-anchor.php',$config],'test-issuer',$public);
+        $store=new \Brendigo\Fiskalizacija\CrlRefreshStore($cache,'/usr/bin/openssl',$issuer,$floor,$external);
+        $store->enrollCheckpoint($old);
+        $meta=$store->accept($new);
+        self::assertSame($meta,$external->read());
+        file_put_contents($cache.'/current.der',$old);
+        file_put_contents($floor.'/current.der',$old);
+        try {
+            $store->currentPem();
+            self::fail('Istodobni lokalni rollback mora biti odbijen.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('vanjskom PKI sidru',$e->getMessage());
+        }
+        $store->recoverExternal($new);
+        self::assertSame($meta,$store->currentMetadata());
+        $this->expectException(RuntimeException::class);
+        $external->advance($seed->currentMetadata());
+    }
+
+    public function testExternalAuthorityRejectsReplayAndWrongSigner(): void
+    {
+        $remote=$this->dir.'/authority';
+        mkdir($remote,0700);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        self::assertTrue(openssl_pkey_export($key,$pem));
+        $authority=new \Brendigo\Fiskalizacija\PkiAnchorAuthority($remote,'test-issuer',$pem);
+        $authority->initialize($this->store()->accept(file_get_contents($this->dir.'/current.crl.der')));
+        $request=base64_encode(\Brendigo\Fiskalizacija\PkiAnchorProtocol::json(['version'=>1,'stream'=>'test-issuer','nonce'=>str_repeat('a',64),'action'=>'read','metadata'=>null]));
+        $response=$authority->respond($request);
+        $replay=$this->dir.'/replay.php';
+        file_put_contents($replay,'<?php echo '.var_export($response,true).';');
+        $client=new \Brendigo\Fiskalizacija\PkiExternalAnchor([PHP_BINARY,$replay],'test-issuer',openssl_pkey_get_details($key)['key']);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('ne pripada zahtjevu');
+        $client->read();
+    }
 }
