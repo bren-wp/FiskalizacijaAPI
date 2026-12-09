@@ -25,19 +25,22 @@ final class MpsClient
         if ($this->as4Policy===null) {
             throw new RuntimeException('Za MPS dohvat potrebna je zasebna AS4 politika provjere certifikata.');
         }
+        if ($this->tlsPolicy===null) {
+            throw new RuntimeException('Za MPS dohvat obvezna je TLS politika opoziva.');
+        }
         $this->trusted->requireRevocation();
         $this->trusted->activeCertificates();
         $url=AmsDiscovery::metadataUrl($candidate,$scheme,$identifier,$document);
         $host=parse_url($url,PHP_URL_HOST);
         $port=parse_url($url,PHP_URL_PORT)??443;
-        $tls=$this->tlsPolicy?->prepare();
+        $tls=$this->tlsPolicy->prepare();
         $ch=curl_init();
         if ($ch===false) {
             throw new RuntimeException('MPS transport nije dostupan.');
         }
         $xml='';
         try {
-            $tls?->apply($ch);
+            $tls->apply($ch);
             if (!curl_setopt_array($ch,[
                 CURLOPT_URL=>$url,CURLOPT_HTTPGET=>true,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
                 CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROXY=>'',CURLOPT_SSL_VERIFYPEER=>true,
@@ -60,7 +63,7 @@ final class MpsClient
             return MpsMetadataVerifier::verify($xml,$scheme,$identifier,$document,$this->trusted,$this->as4Policy);
         } finally {
             curl_close($ch);
-            $tls?->close();
+            $tls->close();
         }
     }
 }

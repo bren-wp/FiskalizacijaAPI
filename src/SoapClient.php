@@ -68,6 +68,9 @@ class SoapClient
                     !== preg_replace('/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s+/', '', $pem)) {
                 throw new \RuntimeException('F1 potpis ne sadrži konfigurirani klijentski certifikat.');
             }
+            if ($this->tlsPolicy === null) {
+                throw new \RuntimeException('Za F1 slanje obvezna je TLS politika opoziva.');
+            }
             $this->clientPki->assertValid($this->clientCertificate);
             $this->responsePolicy->activeCertificates();
         }
@@ -75,7 +78,10 @@ class SoapClient
             throw new \InvalidArgumentException('Sigurnosni način mora biti SSL ili TLS.');
         }
         F1ContractValidator::validateSoap($payload);
-        $tls = $this->tlsPolicy?->prepare();
+        if ($this->tlsPolicy === null) {
+            throw new \RuntimeException('Za F1 mrežni transport obvezna je TLS politika opoziva.');
+        }
+        $tls = $this->tlsPolicy->prepare();
         $ch = curl_init();
         if ($ch === false) {
             throw new \RuntimeException('Nije moguće inicijalizirati SOAP transport.');
@@ -111,7 +117,7 @@ class SoapClient
             if (!curl_setopt_array($ch, $options)) {
                 throw new \RuntimeException('Nije moguće konfigurirati SOAP transport.');
             }
-            $tls?->apply($ch);
+            $tls->apply($ch);
             $result = curl_exec($ch);
             $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             if ($tooLarge) {
@@ -126,7 +132,7 @@ class SoapClient
             return $this->parseResponse($response, $code, $payload);
         } finally {
             curl_close($ch);
-            $tls?->close();
+            $tls->close();
         }
     }
 

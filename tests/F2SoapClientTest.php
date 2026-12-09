@@ -140,4 +140,26 @@ final class F2SoapClientTest extends TestCase
             rmdir($path);
         }
     }
+    public function testMissingTlsPolicyBlocksBeforePkiAndJournal(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $soap=\Brendigo\Fiskalizacija\F2ReportingBuilder::authorizations(null,'tls-gate',$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-tls-gate-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            // Valid object shape, but no network or disk read is permitted before the TLS gate.
+            $live=(new ReflectionClass(\Brendigo\Fiskalizacija\LivePkiPolicy::class))->newInstanceWithoutConstructor();
+            $journal=new \Brendigo\Fiskalizacija\F2ReplayJournal($path,random_bytes(32));
+            $client=new F2SoapClient(new FiscalResponsePolicy([$cert],null,$live),'EDUC',false,$journal,null,$live);
+            try {
+                $client->sendPrepared($soap,$cert);
+                self::fail('TLS politika mora biti obvezna.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('TLS politika opoziva',$e->getMessage());
+            }
+            self::assertSame(['state'=>'not-found'],$journal->recover('EDUC','tls-gate'));
+        } finally {
+            rmdir($path);
+        }
+    }
 }

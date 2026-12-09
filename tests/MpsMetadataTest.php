@@ -110,4 +110,13 @@ final class MpsMetadataTest extends TestCase
         $this->expectExceptionMessage('AS4 politika');
         $client->fetch('https://mps.example.com/service','9934','11111111119');
     }
+    public function testMissingTlsPolicyBlocksMpsBeforeNetwork(): void
+    {
+        [, $signer]=$this->fixture();
+        $as4=(new ReflectionClass(\Brendigo\Fiskalizacija\CertificateRevocationPolicy::class))->newInstanceWithoutConstructor();
+        $client=new MpsClient('https://mps.example.com/service','8.8.8.8',$signer,$as4);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('TLS politika opoziva');
+        $client->fetch('https://mps.example.com/service','9934','11111111119');
+    }
 }

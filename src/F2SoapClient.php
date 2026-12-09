@@ -82,11 +82,13 @@ final class F2SoapClient
         if ($this->clientPki === null) {
             throw new RuntimeException('Za F2 mrežno slanje obvezna je klijentska OCSP/CRL politika.');
         }
+        if ($this->tlsPolicy===null) {
+            throw new RuntimeException('Za F2 mrežno slanje obvezna je TLS politika opoziva.');
+        }
         $this->clientRevocation?->assertValid($clientCertificate);
         $this->clientPki->assertValid($clientCertificate);
         $this->trustedCertificates->activeCertificates();
-        $tls=$this->tlsPolicy?->prepare();
-        $this->journal->begin($this->environment,$context['localId'],$soap);
+        $tls=$this->tlsPolicy->prepare();
         $ch = curl_init();
         if ($ch === false) {
             throw new RuntimeException('F2 transport nije dostupan.');
@@ -111,7 +113,8 @@ final class F2SoapClient
             ])) {
                 throw new RuntimeException('F2 transport nije konfiguriran.');
             }
-            $tls?->apply($ch);
+            $tls->apply($ch);
+            $this->journal->begin($this->environment,$context['localId'],$soap);
             $ok = curl_exec($ch);
             if ($ok === false || $tooLarge || curl_getinfo($ch,CURLINFO_HTTP_CODE)!==200) {
                 throw new RuntimeException('F2 ishod nije potvrđen; ne ponavljajte zahtjev automatski.');
@@ -122,7 +125,7 @@ final class F2SoapClient
             return $result;
         } finally {
             curl_close($ch);
-            $tls?->close();
+            $tls->close();
         }
     }
 

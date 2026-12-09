@@ -130,4 +130,6 @@ Potpisano F1/F2 mrežno slanje zahtijeva aktualnu OCSP/CRL politiku za CIS i kli
 
 Potpisani mrežni F1/F2 zahtjevi zahtijevaju `LivePkiPolicy` za klijentske i CIS certifikate. Statična CRL politika više nije dovoljna. `PkiRefreshScheduler::tick()` koristi potpisani nextUpdate; poziv se konfigurira u cron/systemd timeru integratora. Offline validacija i F1 Echo ostaju dostupni. Vidi [PKI konfiguraciju](docs/certificate-revocation-api.md).
 
-Opcionalna neovisna CRL kontrolna pohrana i stroga TLS politika (CRL cijelog lanca, obvezni OCSP stapling) dostupne su u [PKI dokumentaciji](docs/certificate-revocation-api.md). Potpuna interoperabilnost sa službenim serverima, EV i stvarni EDUC prihvat nisu potvrđeni.
+Opcionalna neovisna CRL kontrolna pohrana i obvezna mrežna TLS politika (CRL cijelog lanca, obvezni OCSP stapling) dostupne su u [PKI dokumentaciji](docs/certificate-revocation-api.md). Potpuna interoperabilnost sa službenim serverima, EV i stvarni EDUC prihvat nisu potvrđeni.
+
+Za F1/F2/MPS mrežne pozive obvezno konfigurirajte `TlsRevocationPolicy`, uključujući Echo. Bez nje se mrežni poziv ne izvršava. Stvarni EDUC prihvat nije potvrđen.
