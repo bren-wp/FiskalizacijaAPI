@@ -87,3 +87,15 @@ Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP tr
 ### Sigurno potpisivanje zahtjeva
 
 F1 potpis generira se unutar konačne SOAP omotnice s ispravnim XMLDSig namespaceom, RSA-SHA256 i ekskluzivnom kanonikalizacijom. Prije slanja provjerava se potpis nakon serijalizacije te službena XSD. Klijentski PKCS#12 učitava se isključivo iz čitljive lokalne datoteke (najviše 4 MiB), uz provjeru podudarnosti privatnog ključa, RSA najmanje 2048 bita i vremenske valjanosti. Neuspjela zamjena certifikata ne mijenja prethodnu konfiguraciju. Ne prihvaćaju se već potpisani zahtjevi, neispravni ili duplicirani identifikatori ni DTD. Ovaj F1 XMLDSig profil nije XAdES-B; opoziv certifikata i EDUC interoperabilnost ostaju zasebni uvjeti prihvatljivosti.
+
+## F2.0 — lokalna strukturna validacija
+
+U repozitoriju su četiri originalna službena paketa i 25 XML ugovora (WSDL, XSD i Schematron). Izvori: [Fiskalizacija 2.0](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna) i [eRačun](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun). Integritet se provjerava pomoću `python3 scripts/import_f2_contracts.py --verify`. Oba F2 servisna XSD-a uvoze XMLDSig shemu koju njihovi ZIP-ovi ne sadrže; validator koristi zasebno verificiranu standardnu XMLDSig shemu iz F1 paketa u privremenom lokalnom direktoriju, bez izmjene izvornog ugovora.
+
+```php
+use Brendigo\Fiskalizacija\F2SchemaValidator;
+F2SchemaValidator::validateUbl($invoiceOrCreditNoteXml);
+F2SchemaValidator::validateFiscalSoap($soapXml);
+```
+
+Ove metode obavljaju isključivo strukturnu XSD validaciju. Ne dokazuju HR CIUS/EXT poslovnu sukladnost, kriptografsku ispravnost potpisa, opoziv certifikata niti prihvat od Porezne uprave. Učitavanje Schematron pravila je dovršeno, njihovo izvršavanje XSLT2 engineom i cjeloviti F2 transport još nisu implementirani. Nema slanja podataka tijekom lokalnih testova.
