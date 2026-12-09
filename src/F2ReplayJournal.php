@@ -274,9 +274,16 @@ final class F2ReplayJournal
 
     private function assertReady(): void
     {
-        if (!$this->maintenance && $this->markerExists('.migration-in')) {
-            if (!$this->markerExists('.migration-complete') ||
-                $this->read($this->directory.'/.migration-in')!==$this->read($this->directory.'/.migration-complete')) {
+        if ($this->maintenance) {
+            return;
+        }
+        $incoming=$this->markerExists('.migration-in');
+        $complete=$this->markerExists('.migration-complete');
+        if ($incoming || $complete) {
+            if (!$incoming || !$complete ||
+                $this->read($this->directory.'/.migration-in')!==$this->read($this->directory.'/.migration-complete') ||
+                !$this->markerExists('.key-check') ||
+                $this->read($this->directory.'/.key-check')!=='Brendigo F2 journal key v1') {
                 throw new RuntimeException('F2 migracija nije dovršena ili autentificirana.');
             }
         }
@@ -382,6 +389,9 @@ final class F2ReplayJournal
         }
         if ($target->read($t.'/.migration-in')!==$identity || $target->markerExists('.migration-out')) {
             throw new RuntimeException('Cilj pripada drugoj migraciji.');
+        }
+        if ($target->markerExists('.migration-complete') && (!$target->markerExists('.key-check') || $target->read($t.'/.key-check')!=='Brendigo F2 journal key v1')) {
+            throw new RuntimeException('Nedostaje potvrda ključa dovršenog dnevnika.');
         }
         $target->ensureKey();
         $existing=$target->inventory();

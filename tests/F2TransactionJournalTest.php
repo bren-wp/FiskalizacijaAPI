@@ -287,4 +287,42 @@ final class F2TransactionJournalTest extends TestCase
             self::assertFileDoesNotExist($target.'/.migration-in');
         }
     }
+    public function testMigrationPreservesAuthenticatedRecordedResult(): void
+    {
+        $source=$this->path.'/source';
+        $target=$this->path.'/target';
+        mkdir($source,0700);
+        mkdir($target,0700);
+        [$key,$cert]=$this->credentials();
+        $soap=F2ReportingBuilder::authorizations(null,'tx-1',$key,$cert);
+        $ns='http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje';
+        $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Zagreb')))->format('Y-m-d\TH:i:s').'.0000';
+        $xml='<f:OvlastenjaFiskalizacijeOdgovor xmlns:f="'.$ns.'" f:id="response-1"><f:datumVrijemeSlanja>'.$now.'</f:datumVrijemeSlanja><f:ovlasteniOib>11111111119</f:ovlasteniOib></f:OvlastenjaFiskalizacijeOdgovor>';
+        $response=\Brendigo\Fiskalizacija\F2XadesSigner::sign($xml,$key,$cert);
+        $old=new F2ReplayJournal($source,str_repeat('k',32));
+        $old->begin('EDUC','tx-1',$soap);
+        $old->recordResponse('EDUC','tx-1',$response);
+        $client=new \Brendigo\Fiskalizacija\F2SoapClient(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$cert]),'EDUC',false,$old);
+        $result=$client->authenticateResponse($response,\Brendigo\Fiskalizacija\F2SoapClient::requestContext($soap));
+        $old->complete('EDUC','tx-1',$result);
+        $before=$old->recover('EDUC','tx-1');
+        self::assertSame(['reservations'=>2,'records'=>3,'state'=>'ready'],F2ReplayJournal::migrateOffline($source,str_repeat('k',32),$target,str_repeat('n',32)));
+        $new=new F2ReplayJournal($target,str_repeat('n',32));
+        self::assertSame($before,$new->recover('EDUC','tx-1'));
+        $this->expectException(RuntimeException::class);
+        $new->claim('EDUC','response','response-1');
+    }
+
+    public function testMissingMigrationMarkerFailsClosed(): void
+    {
+        $source=$this->path.'/source';
+        $target=$this->path.'/target';
+        mkdir($source,0700);
+        mkdir($target,0700);
+        (new F2ReplayJournal($source,str_repeat('k',32)))->begin('EDUC','tx-1',$this->request());
+        F2ReplayJournal::migrateOffline($source,str_repeat('k',32),$target,str_repeat('n',32));
+        unlink($target.'/.migration-in');
+        $this->expectException(RuntimeException::class);
+        (new F2ReplayJournal($target,str_repeat('n',32)))->claim('EDUC','request','new');
+    }
 }
