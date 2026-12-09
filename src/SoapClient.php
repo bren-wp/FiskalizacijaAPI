@@ -7,6 +7,12 @@ class SoapClient
 {
     protected $url;
     protected $security;
+    private ?FiscalResponsePolicy $responsePolicy = null;
+
+    public function setResponsePolicy(?FiscalResponsePolicy $policy): void
+    {
+        $this->responsePolicy = $policy;
+    }
 
     public function __construct($url, $security = "TLS")
     {
@@ -23,6 +29,13 @@ class SoapClient
 
     public function send($payload)
     {
+        $context = FiscalResponsePolicy::requestContext($payload);
+        if (!array_key_exists('echo', $context)) {
+            if ($this->responsePolicy === null) {
+                throw new \RuntimeException('Nedostaje pouzdana konfiguracija CIS certifikata.');
+            }
+            $this->responsePolicy->activeCertificates();
+        }
         if (!in_array($this->security, ['SSL', 'TLS'], true)) {
             throw new \InvalidArgumentException('Sigurnosni način mora biti SSL ili TLS.');
         }
@@ -68,7 +81,7 @@ class SoapClient
             if ($result === false) {
                 throw new \RuntimeException('SOAP transport nije uspio.', curl_errno($ch));
             }
-            return $this->parseResponse($response, $code);
+            return $this->parseResponse($response, $code, $payload);
         } finally {
             curl_close($ch);
         }
@@ -97,25 +110,25 @@ class SoapClient
         return $envelope->saveXML();
     }
 
-    public function parseResponse($response, $code = 4)
+    public function parseResponse($response, $code = 4, ?string $requestPayload = null)
     {
-        if ($code === 200) {
-            return new ResponseParser($response);
-        } else {
-            $DOMResponse = new DOMDocument();
-            if (!$DOMResponse->loadXML($response, LIBXML_NONET) || $DOMResponse->doctype !== null) {
-                throw new Exception('Neispravan SOAP odgovor.', $code);
-            }
-
-            $SifraGreske  = $DOMResponse->getElementsByTagName('SifraGreske')->item(0);
-            $PorukaGreske = $DOMResponse->getElementsByTagName('PorukaGreske')->item(0);
-
-            if ($SifraGreske && $PorukaGreske) {
-                throw new Exception(sprintf('%s: %s', $SifraGreske->nodeValue, $PorukaGreske->nodeValue));
-            } else {
-                throw new Exception('SOAP zahtjev nije uspješan.', $code);
-            }
+        if ($code !== 200) {
+            // HTTP failure is not an authenticated fiscal response.
+            throw new Exception('SOAP zahtjev nije uspješan.', (int) $code);
         }
-
+        if ($requestPayload === null) {
+            throw new \RuntimeException('Za autentifikaciju je potreban izvorni SOAP zahtjev.');
+        }
+        $context = FiscalResponsePolicy::requestContext($requestPayload);
+        $parsed = new ResponseParser($response);
+        if (array_key_exists('echo', $context)) {
+            FiscalResponsePolicy::authenticateEcho($parsed, $context['echo']);
+        } else {
+            if ($this->responsePolicy === null) {
+                throw new \RuntimeException('Nedostaje pouzdana konfiguracija CIS certifikata.');
+            }
+            $parsed->authenticate($this->responsePolicy, $context);
+        }
+        return $parsed;
     }
 }
