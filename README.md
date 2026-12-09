@@ -76,6 +76,10 @@ python3 scripts/import_f1_contracts.py --source /putanja/do/izvornih-zipova
 python3 scripts/import_f1_contracts.py --verify
 ```
 
-Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP transport odbija slanje ako nedostaju ili ako je izmijenjena XSD shema. XSD validacija provodi se prije slanja i nakon HTTP 200 odgovora, prije povrata rezultata. CI provjerava lokalno uvezene datoteke ili pokušava dohvatiti identične službene pakete; nepodudarnost SHA-256 zaustavlja provjeru. Dodatno su potrebni stvarni EDUC testovi.
+Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP transport odbija slanje ako nedostaju ili ako je izmijenjena XSD shema. XSD validacija provodi se prije slanja i nakon HTTP 200 odgovora, prije povrata rezultata. Službeni paketi su uključeni u repozitorij; CI provjerava njihove izvorne bajtove bez mrežnog dohvata. Nepodudarnost SHA-256 zaustavlja provjeru. Dodatno su potrebni stvarni EDUC testovi.
 
-**Važno:** oba dostavljena WSDL-a imaju testnu adresu u `soap:address`. PROD WSDL ima devet operacija, EDUC deset (uključujući provjeru). WSDL se ne koristi za automatski odabir mrežnog endpointa. F1 transport zadržava postojeće eksplicitne EDUC/PROD adrese. Nove operacije v1.10 još zahtijevaju modele, interoperabilnost i funkcionalne testove. Ovo nije F2.0 UBL/CIUS paket.
+**Važno:** oba dostavljena WSDL-a imaju testnu adresu u `soap:address`. PROD WSDL ima devet operacija, EDUC deset (uključujući provjeru). WSDL se ne koristi za automatski odabir mrežnog endpointa. F1 transport zadržava postojeće eksplicitne EDUC/PROD adrese. Javni API nudi `submitXml(string $xml): ResponseParser` za XML operacije iz v1.10 ugovora, uključujući promjenu podataka računa i radno vrijeme. Modeli visoke razine za nove operacije i stvarna EDUC interoperabilnost još nisu potvrđeni. Oba WSDL-a objavljuju isti SOAPAction za `prijaviRadnoVrijeme` i `promijeniPodatkeRacuna`; prijava radnog vremena blokirana je u PROD do službene potvrde. Operacija `provjera` dopuštena je samo u EDUC. Ovo nije F2.0 UBL/CIUS paket.
+
+## Integracijski API
+
+`submitXml()` prihvaća XML dokument zahtjeva, validira ga prema službenoj XSD, dodaje SOAP omotnicu, potpisuje ne-Echo zahtjeve i koristi isključivo konfigurirani službeni CIS endpoint. `signAndSend()` koristi isti tok nakon serijalizacije PHP modela. Nisu potrebni korisnički portal, web sučelje ili baza podataka za pozivanje biblioteke.
