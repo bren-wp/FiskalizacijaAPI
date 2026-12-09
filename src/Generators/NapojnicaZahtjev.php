@@ -1,8 +1,8 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
-use Nticaric\Fiskalizacija\Generators\NapojnicaZahtjev\NapojnicaZahtjevAType;
+use Brendigo\Fiskalizacija\Generators\NapojnicaZahtjev\NapojnicaZahtjevAType;
 
 /**
  * Class representing NapojnicaZahtjev

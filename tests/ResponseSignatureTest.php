@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Nticaric\Fiskalizacija\ResponseParser;
+use Brendigo\Fiskalizacija\ResponseParser;
 use PHPUnit\Framework\TestCase;
 
 final class ResponseSignatureTest extends TestCase
@@ -78,15 +78,15 @@ final class ResponseSignatureTest extends TestCase
         return '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="http://www.apis-it.hr/fin/2012/types/f73"><s:Body><t:RacunZahtjev><t:Zaglavlje><t:IdPoruke>c1234567-1234-1234-1234-123456789abc</t:IdPoruke></t:Zaglavlje></t:RacunZahtjev></s:Body></s:Envelope>';
     }
 
-    private function fiscalClient(string $xml): \Nticaric\Fiskalizacija\Fiskalizacija
+    private function fiscalClient(string $xml): \Brendigo\Fiskalizacija\Fiskalizacija
     {
-        return new class($xml) extends \Nticaric\Fiskalizacija\Fiskalizacija {
+        return new class($xml) extends \Brendigo\Fiskalizacija\Fiskalizacija {
             public int $calls = 0;
             public function __construct(private string $xml) {}
-            protected function createSoapClient(): \Nticaric\Fiskalizacija\SoapClient
+            protected function createSoapClient(): \Brendigo\Fiskalizacija\SoapClient
             {
                 $this->calls++;
-                return new class($this->xml) extends \Nticaric\Fiskalizacija\SoapClient {
+                return new class($this->xml) extends \Brendigo\Fiskalizacija\SoapClient {
                     public function __construct(private string $xml) {}
                     public function send($payload)
                     {
@@ -176,8 +176,8 @@ final class ResponseSignatureTest extends TestCase
     public function testLowLevelParserRequiresOriginalRequest(): void
     {
         [$xml, , $cert] = $this->fixture();
-        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
-        $client->setResponsePolicy(new \Nticaric\Fiskalizacija\FiscalResponsePolicy([$cert]));
+        $client = new \Brendigo\Fiskalizacija\SoapClient('https://example.test');
+        $client->setResponsePolicy(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$cert]));
         $this->expectException(RuntimeException::class);
         $client->parseResponse($xml, 200);
     }
@@ -185,7 +185,7 @@ final class ResponseSignatureTest extends TestCase
     public function testLowLevelParserRequiresTrust(): void
     {
         [$xml] = $this->fixture();
-        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
+        $client = new \Brendigo\Fiskalizacija\SoapClient('https://example.test');
         $this->expectException(RuntimeException::class);
         $client->parseResponse($xml, 200, $this->request());
     }
@@ -193,8 +193,8 @@ final class ResponseSignatureTest extends TestCase
     public function testLowLevelParserAcceptsAuthenticatedJir(): void
     {
         [$xml, , $cert] = $this->fixture();
-        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
-        $client->setResponsePolicy(new \Nticaric\Fiskalizacija\FiscalResponsePolicy([$cert]));
+        $client = new \Brendigo\Fiskalizacija\SoapClient('https://example.test');
+        $client->setResponsePolicy(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$cert]));
         self::assertSame('12345678-1234-1234-1234-123456789abc', $client->parseResponse($xml, 200, $this->request())->getJir());
     }
 
@@ -210,8 +210,8 @@ final class ResponseSignatureTest extends TestCase
     public function testLowLevelParserRejectsUnsignedResponse(): void
     {
         [$xml, , $cert] = $this->fixture();
-        $client = new \Nticaric\Fiskalizacija\SoapClient('https://example.test');
-        $client->setResponsePolicy(new \Nticaric\Fiskalizacija\FiscalResponsePolicy([$cert]));
+        $client = new \Brendigo\Fiskalizacija\SoapClient('https://example.test');
+        $client->setResponsePolicy(new \Brendigo\Fiskalizacija\FiscalResponsePolicy([$cert]));
         $xml = preg_replace('~<ds:Signature\b.*?</ds:Signature>~s', '', $xml);
         $this->expectException(RuntimeException::class);
         $client->parseResponse($xml, 200, $this->request());

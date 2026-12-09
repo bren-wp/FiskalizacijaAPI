@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\PGPDataType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\PGPDataType:
     properties:
         pGPKeyID:
             expose: true

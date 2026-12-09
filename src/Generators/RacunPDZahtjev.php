@@ -1,8 +1,8 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
-use Nticaric\Fiskalizacija\Generators\RacunPDZahtjev\RacunPDZahtjevAType;
+use Brendigo\Fiskalizacija\Generators\RacunPDZahtjev\RacunPDZahtjevAType;
 
 /**
  * Class representing RacunPDZahtjev

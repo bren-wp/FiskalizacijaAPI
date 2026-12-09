@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing TransformsType
@@ -11,7 +11,7 @@ namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
 class TransformsType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[] $transform
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[] $transform
      */
     private $transform = [
         
@@ -21,9 +21,9 @@ class TransformsType
      * Adds as transform
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform $transform
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform $transform
      */
-    public function addToTransform(\Nticaric\Fiskalizacija\Generators\Xmldsig\Transform $transform)
+    public function addToTransform(\Brendigo\Fiskalizacija\Generators\Xmldsig\Transform $transform)
     {
         $this->transform[] = $transform;
         return $this;
@@ -54,7 +54,7 @@ class TransformsType
     /**
      * Gets as transform
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[]
      */
     public function getTransform()
     {
@@ -64,7 +64,7 @@ class TransformsType
     /**
      * Sets a new transform
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[] $transform
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[] $transform
      * @return self
      */
     public function setTransform(array $transform)

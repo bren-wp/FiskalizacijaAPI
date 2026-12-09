@@ -11,7 +11,11 @@ PHP biblioteka za integraciju hrvatske fiskalizacije u poslovne aplikacije, s ci
 - 🧾 F1.0: naslijeđeni modeli računa, XML/SOAP i izračun ZKI.
 - 🔐 PKCS#12 certifikati i RSA-SHA256 XML potpis; integracijska verifikacija još potrebna.
 - 📱 JIR i QR kod za provjeru računa.
-- 🔗 F2.0: razvojni cilj, ne predstavljamo naslijeđeni B2C protokol kao implementaciju eRačuna.
+- 🔗 F2.0: lokalna UBL/XSD i HR Schematron validacija, ograničeni generator računa i odobrenja, RSA XAdES potpis i SOAP klijent za službene F2 operacije. Stvarni EDUC prihvat i potpuna produkcijska sukladnost nisu potvrđeni.
+
+## Javni PHP API
+
+Namespace: Brendigo\Fiskalizacija. Composer paket: brendigo/fiskalizacija. Postojeće integracije moraju ažurirati PHP use deklaracije; stari namespace nije registriran kao alias.
 
 ## Instalacija iz izvornog koda
 
@@ -39,7 +43,7 @@ docs/                Dokumentacija i brending
 
 Ne pohranjujte privatne ključeve, certifikate ni lozinke u Git. Za integracijske testove koristite isključivo EDUC/DEMO certifikat i testne podatke. Produkcijska sukladnost nije potvrđena. Aktualne službene sheme i cjelovita F2.0 implementacija preduvjeti su stabilnog izdanja.
 
-[Regulatorna matrica i službeni izvori](docs/usklađenost.md) · [Autorska prava](NOTICE.md) · [Licenca](LICENSE)
+[Regulatorna matrica i službeni izvori](docs/usklađenost.md) · [Licencne obavijesti](NOTICE.md) · [Licenca](LICENSE)
 
 
 ### Obvezna autentifikacija odgovora (F1.0)
@@ -47,7 +51,7 @@ Ne pohranjujte privatne ključeve, certifikate ni lozinke u Git. Za integracijsk
 Za fiskalne zahtjeve preko `Fiskalizacija::sendSoap()` i `signAndSend()` potrebno je konfigurirati neovisno pribavljene **CIS aplikacijske certifikate za potpis odgovora**, zasebno za EDUC i PROD. TLS poslužiteljski certifikat i klijentski PKCS#12 nisu zamjena za njih.
 
 ```php
-$api = new \Nticaric\Fiskalizacija\Fiskalizacija(
+$api = new \Brendigo\Fiskalizacija\Fiskalizacija(
     $clientCertificatePath,
     $clientCertificatePassword,
     'TLS',
@@ -72,6 +76,46 @@ python3 scripts/import_f1_contracts.py --source /putanja/do/izvornih-zipova
 python3 scripts/import_f1_contracts.py --verify
 ```
 
-Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP transport odbija slanje ako nedostaju ili ako je izmijenjena XSD shema. XSD validacija provodi se prije slanja i nakon HTTP 200 odgovora, prije povrata rezultata. CI provjerava lokalno uvezene datoteke ili pokušava dohvatiti identične službene pakete; nepodudarnost SHA-256 zaustavlja provjeru. Dodatno su potrebni stvarni EDUC testovi.
+Uvezene datoteke moraju biti prisutne u distribuciji biblioteke. Stvarni SOAP transport odbija slanje ako nedostaju ili ako je izmijenjena XSD shema. XSD validacija provodi se prije slanja i nakon HTTP 200 odgovora, prije povrata rezultata. Službeni paketi su uključeni u repozitorij; CI provjerava njihove izvorne bajtove bez mrežnog dohvata. Nepodudarnost SHA-256 zaustavlja provjeru. Dodatno su potrebni stvarni EDUC testovi.
 
-**Važno:** oba dostavljena WSDL-a imaju testnu adresu u `soap:address`. PROD WSDL ima devet operacija, EDUC deset (uključujući provjeru). WSDL se ne koristi za automatski odabir mrežnog endpointa. F1 transport zadržava postojeće eksplicitne EDUC/PROD adrese. Nove operacije v1.10 još zahtijevaju modele, interoperabilnost i funkcionalne testove. Ovo nije F2.0 UBL/CIUS paket.
+**Važno:** oba dostavljena WSDL-a imaju testnu adresu u `soap:address`. PROD WSDL ima devet operacija, EDUC deset (uključujući provjeru). WSDL se ne koristi za automatski odabir mrežnog endpointa. F1 transport zadržava postojeće eksplicitne EDUC/PROD adrese. Javni API nudi `submitXml(string $xml): ResponseParser` za XML operacije iz v1.10 ugovora, uključujući promjenu podataka računa i radno vrijeme. Modeli visoke razine za nove operacije i stvarna EDUC interoperabilnost još nisu potvrđeni. Oba WSDL-a objavljuju isti SOAPAction za `prijaviRadnoVrijeme` i `promijeniPodatkeRacuna`; prijava radnog vremena blokirana je u PROD do službene potvrde. Operacija `provjera` dopuštena je samo u EDUC. Ovo nije F2.0 UBL/CIUS paket.
+
+## Integracijski API
+
+`submitXml()` prihvaća XML dokument zahtjeva, validira ga prema službenoj XSD, dodaje SOAP omotnicu, potpisuje ne-Echo zahtjeve i koristi isključivo konfigurirani službeni CIS endpoint. `signAndSend()` koristi isti tok nakon serijalizacije PHP modela. Nisu potrebni korisnički portal, web sučelje ili baza podataka za pozivanje biblioteke.
+
+### Sigurno potpisivanje zahtjeva
+
+F1 potpis generira se unutar konačne SOAP omotnice s ispravnim XMLDSig namespaceom, RSA-SHA256 i ekskluzivnom kanonikalizacijom. Prije slanja provjerava se potpis nakon serijalizacije te službena XSD. Klijentski PKCS#12 učitava se isključivo iz čitljive lokalne datoteke (najviše 4 MiB), uz provjeru podudarnosti privatnog ključa, RSA najmanje 2048 bita i vremenske valjanosti. Neuspjela zamjena certifikata ne mijenja prethodnu konfiguraciju. Ne prihvaćaju se već potpisani zahtjevi, neispravni ili duplicirani identifikatori ni DTD. Ovaj F1 XMLDSig profil nije XAdES-B; opoziv certifikata i EDUC interoperabilnost ostaju zasebni uvjeti prihvatljivosti.
+
+## F2.0 — lokalna strukturna validacija
+
+U repozitoriju su četiri originalna službena paketa i 25 XML ugovora (WSDL, XSD i Schematron). Izvori: [Fiskalizacija 2.0](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna) i [eRačun](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun). Integritet se provjerava pomoću `python3 scripts/import_f2_contracts.py --verify`. Oba F2 servisna XSD-a uvoze XMLDSig shemu koju njihovi ZIP-ovi ne sadrže; validator koristi zasebno verificiranu standardnu XMLDSig shemu iz F1 paketa u privremenom lokalnom direktoriju, bez izmjene izvornog ugovora.
+
+```php
+use Brendigo\Fiskalizacija\F2SchemaValidator;
+F2SchemaValidator::validateUbl($invoiceOrCreditNoteXml);
+F2SchemaValidator::validateFiscalSoap($soapXml);
+```
+
+Ove metode obavljaju isključivo strukturnu XSD validaciju. Ne dokazuju HR CIUS/EXT poslovnu sukladnost, kriptografsku ispravnost potpisa, opoziv certifikata niti prihvat od Porezne uprave. Službena HR CIUS/EXT pravila izvršavaju se lokalnim XSLT2 procesorom. Zaseban F2 SOAP klijent podržava pripremu i prijenos izvornih XML zahtjeva, ali nije još potvrđen u EDUC okruženju. Nema slanja podataka tijekom lokalnih testova.
+
+### HR CIUS/EXT lokalna validacija
+
+Instalirajte Java i Saxon HE (npr. Debian/Ubuntu: `default-jre-headless libsaxonhe-java`). Putanje su lokalna konfiguracija operatora, ne korisnički unos. Nije potreban mrežni servis. API prvo provjerava UBL XSD, zatim kompilira izvorni hrvatski Schematron s uključenim šifrarnikom i izvršava ga preko ISO SVRL compilera.
+
+```php
+$validator = new \Brendigo\Fiskalizacija\HrSchematronValidator('/usr/bin/java', '/usr/share/java/Saxon-HE.jar');
+$errors = $validator->violations($xml); // id, flag, location, message
+$validator->validate($xml); // iznimka kod neispravnog dokumenta
+```
+
+Ovo je izvršavanje dostavljenog hrvatskog Schematrona, ne potvrda svih EN16931 poslovnih pravila, potpisa ili stvarnog prihvata eRačuna. Nedostupan runtime ili neuspjelo izvršavanje rezultira iznimkom, ne prolazom. Izvor i licenca ISO compilera nalaze se u resources/schematron.
+
+## F2.0 — potpisivanje, transport i eIzvještavanje
+
+- [UBL generator i ograničeni porezni profil](docs/ubl-api.md)
+- [F2 XAdES, SOAP i eIzvještavanje API](docs/f2-xades-api.md)
+- [Mapiranje UBL-a u ulazne i izlazne F2 zahtjeve](docs/ubl-fiscalization-api.md)
+
+Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Mrežno slanje zahtijeva privatni trajni direktorij za `F2ReplayJournal`, koji rezervira identifikatore zahtjeva i odgovora. Pozivajuća aplikacija i dalje odgovorna je za trajnu pohranu sadržaja slanja i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. `UblFiscalizationMapper` priprema ulazne i izlazne fiskalizacijske poruke za ograničeni domaći EUR profil. Ostali porezni profili, AMS/MPS i stvarni EDUC prihvat ostaju nezavršeni.

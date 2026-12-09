@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfoType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\KeyInfoType:
     properties:
         id:
             expose: true
@@ -28,7 +28,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfoType:
             accessor:
                 getter: getKeyValue
                 setter: setKeyValue
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValue
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\KeyValue
         retrievalMethod:
             expose: true
             access_type: public_method
@@ -38,7 +38,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfoType:
             accessor:
                 getter: getRetrievalMethod
                 setter: setRetrievalMethod
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\RetrievalMethod
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\RetrievalMethod
         x509Data:
             expose: true
             access_type: public_method
@@ -48,7 +48,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfoType:
             accessor:
                 getter: getX509Data
                 setter: setX509Data
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\X509Data
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\X509Data
         pGPData:
             expose: true
             access_type: public_method
@@ -58,7 +58,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfoType:
             accessor:
                 getter: getPGPData
                 setter: setPGPData
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\PGPData
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\PGPData
         sPKIData:
             expose: true
             access_type: public_method

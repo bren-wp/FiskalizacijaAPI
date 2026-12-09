@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\NaknadaType:
+Brendigo\Fiskalizacija\Generators\NaknadaType:
     properties:
         nazivN:
             expose: true

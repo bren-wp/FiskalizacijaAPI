@@ -8,6 +8,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         php: ['8.3', '8.4']
     steps:
@@ -23,21 +24,32 @@ jobs:
       - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: vendor/bin/phpunit tests/ResponseParserSecurityTest.php
       - run: vendor/bin/phpunit tests/ResponseSignatureTest.php
-      - name: Acquire and verify official F1 v1.10 contracts
+      - name: Verify bundled official F1 v1.10 contracts
+        run: python3 scripts/import_f1_contracts.py --verify
+      - name: Enforce application branding
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -d resources/f1/v1.10/EDUC || -d resources/f1/v1.10/PROD ]]; then
-            python3 scripts/import_f1_contracts.py --verify
-          else
-            tmp="$(mktemp -d)"
-            trap 'rm -rf "$tmp"' EXIT
-            base='https://porezna-uprava.gov.hr/UserDocsImages/Fiskalizacija/Tehni%C4%8Dke%20specifikacije'
-            for env in EDUC PROD; do
-              name="Fiskalizacija-WSDL-${env}_v1.10.zip"
-              curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 60 --max-filesize 100000 "$base/$name" -o "$tmp/$name"
-            done
-            python3 scripts/import_f1_contracts.py --source "$tmp"
+          former="$(printf '%s%s' 'Nti' 'caric')"
+          status=0
+          git grep -I -n -i -e "$former" -- . ':!NOTICE.md' ':!LICENSE' ':!docs/legacy/**' ':!resources/f1/v1.10/**' || status=$?
+          if [[ "$status" != 1 ]]; then
+            echo "Branding scan failed (status $status)"
+            exit 1
           fi
       - run: vendor/bin/phpunit tests/F1ContractTest.php
+      - run: vendor/bin/phpunit tests/ApiIdentityTest.php
+      - run: vendor/bin/phpunit tests/F1RequestSignerTest.php
+      - run: vendor/bin/phpunit tests/QRGeneratorTest.php
+      - run: python3 scripts/import_f2_contracts.py --verify
+      - run: vendor/bin/phpunit tests/F2SchemaTest.php
+      - name: Install local XSLT2 runtime
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends default-jre-headless libsaxonhe-java
+      - run: vendor/bin/phpunit tests/HrSchematronTest.php
+      - run: vendor/bin/phpunit tests/UblDocumentBuilderTest.php
+      - run: vendor/bin/phpunit tests/F2XadesTest.php
+      - run: vendor/bin/phpunit tests/F2SoapClientTest.php
+      - run: vendor/bin/phpunit tests/F2ReportingBuilderTest.php
+      - run: vendor/bin/phpunit tests/UblFiscalizationMapperTest.php
+      - run: vendor/bin/phpunit tests/F2ReplayJournalTest.php
       - run: composer audit

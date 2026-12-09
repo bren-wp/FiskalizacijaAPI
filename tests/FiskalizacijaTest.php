@@ -1,13 +1,13 @@
 <?php
 
 use Carbon\Carbon;
-use Nticaric\Fiskalizacija\Fiskalizacija;
-use Nticaric\Fiskalizacija\Generators\BrojRacunaType;
-use Nticaric\Fiskalizacija\Generators\PorezOstaloType;
-use Nticaric\Fiskalizacija\Generators\PorezType;
-use Nticaric\Fiskalizacija\Generators\RacunType;
-use Nticaric\Fiskalizacija\Generators\RacunZahtjev;
-use Nticaric\Fiskalizacija\Generators\ZaglavljeType;
+use Brendigo\Fiskalizacija\Fiskalizacija;
+use Brendigo\Fiskalizacija\Generators\BrojRacunaType;
+use Brendigo\Fiskalizacija\Generators\PorezOstaloType;
+use Brendigo\Fiskalizacija\Generators\PorezType;
+use Brendigo\Fiskalizacija\Generators\RacunType;
+use Brendigo\Fiskalizacija\Generators\RacunZahtjev;
+use Brendigo\Fiskalizacija\Generators\ZaglavljeType;
 use PHPUnit\Framework\TestCase;
 
 class FiskalizacijaTest extends TestCase

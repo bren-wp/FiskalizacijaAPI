@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\BrojPDType:
+Brendigo\Fiskalizacija\Generators\BrojPDType:
     properties:
         brOznPD:
             expose: true

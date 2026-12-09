@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing GreskeType
@@ -11,7 +11,7 @@ namespace Nticaric\Fiskalizacija\Generators;
 class GreskeType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\GreskaType[] $greska
+     * @var \Brendigo\Fiskalizacija\Generators\GreskaType[] $greska
      */
     private $greska = [
         
@@ -21,9 +21,9 @@ class GreskeType
      * Adds as greska
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\GreskaType $greska
+     * @param \Brendigo\Fiskalizacija\Generators\GreskaType $greska
      */
-    public function addToGreska(\Nticaric\Fiskalizacija\Generators\GreskaType $greska)
+    public function addToGreska(\Brendigo\Fiskalizacija\Generators\GreskaType $greska)
     {
         $this->greska[] = $greska;
         return $this;
@@ -54,7 +54,7 @@ class GreskeType
     /**
      * Gets as greska
      *
-     * @return \Nticaric\Fiskalizacija\Generators\GreskaType[]
+     * @return \Brendigo\Fiskalizacija\Generators\GreskaType[]
      */
     public function getGreska()
     {
@@ -64,7 +64,7 @@ class GreskeType
     /**
      * Sets a new greska
      *
-     * @param \Nticaric\Fiskalizacija\Generators\GreskaType[] $greska
+     * @param \Brendigo\Fiskalizacija\Generators\GreskaType[] $greska
      * @return self
      */
     public function setGreska(array $greska)

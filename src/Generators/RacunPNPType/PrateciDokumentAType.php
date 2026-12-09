@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\RacunPNPType;
+namespace Brendigo\Fiskalizacija\Generators\RacunPNPType;
 
 /**
  * Class representing PrateciDokumentAType

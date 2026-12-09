@@ -1,8 +1,8 @@
 <?php
 
-use Nticaric\Fiskalizacija\Generators\EchoRequest;
-use Nticaric\Fiskalizacija\SoapClient;
-use Nticaric\Fiskalizacija\XMLSerializer;
+use Brendigo\Fiskalizacija\Generators\EchoRequest;
+use Brendigo\Fiskalizacija\SoapClient;
+use Brendigo\Fiskalizacija\XMLSerializer;
 use PHPUnit\Framework\TestCase;
 
 class EchoRequestTest extends TestCase

@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing OstaliPoreziType
@@ -11,7 +11,7 @@ namespace Nticaric\Fiskalizacija\Generators;
 class OstaliPoreziType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\PorezOstaloType[] $porez
+     * @var \Brendigo\Fiskalizacija\Generators\PorezOstaloType[] $porez
      */
     private $porez = [
         
@@ -21,9 +21,9 @@ class OstaliPoreziType
      * Adds as porez
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezOstaloType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezOstaloType $porez
      */
-    public function addToPorez(\Nticaric\Fiskalizacija\Generators\PorezOstaloType $porez)
+    public function addToPorez(\Brendigo\Fiskalizacija\Generators\PorezOstaloType $porez)
     {
         $this->porez[] = $porez;
         return $this;
@@ -54,7 +54,7 @@ class OstaliPoreziType
     /**
      * Gets as porez
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezOstaloType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezOstaloType[]
      */
     public function getPorez()
     {
@@ -64,7 +64,7 @@ class OstaliPoreziType
     /**
      * Sets a new porez
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezOstaloType[] $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezOstaloType[] $porez
      * @return self
      */
     public function setPorez(array $porez)

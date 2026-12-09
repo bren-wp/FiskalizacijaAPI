@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Nticaric\Fiskalizacija;
+namespace Brendigo\Fiskalizacija;
 
 use DOMDocument;
 use DOMXPath;
@@ -56,21 +56,19 @@ final class FiscalResponsePolicy
         if ($node->namespaceURI !== self::NS) {
             throw new RuntimeException('Nepoznati fiskalizacijski protokol.');
         }
+        $operation = F1Operation::forRequest($node->localName);
         if ($node->localName === 'EchoRequest') {
             if ($node->childElementCount !== 0) {
                 throw new RuntimeException('Neispravan Echo zahtjev.');
             }
-            return ['echo' => $node->textContent];
-        }
-        if (!preg_match('/^([A-Za-z]+)Zahtjev$/D', $node->localName, $match)) {
-            throw new RuntimeException('Nepodržana vrsta fiskalnog zahtjeva.');
+            return $operation + ['echo' => $node->textContent];
         }
         $ids = $xp->query('./f:Zaglavlje/f:IdPoruke', $node);
         if ($ids->length !== 1 || $ids->item(0)->childElementCount !== 0
             || !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $ids->item(0)->textContent)) {
             throw new RuntimeException('Zahtjev mora sadržavati jednoznačan UUID poruke.');
         }
-        return ['response' => $match[1].'Odgovor', 'id' => $ids->item(0)->textContent];
+        return $operation + ['id' => $ids->item(0)->textContent];
     }
 
     public function activeCertificates(): array

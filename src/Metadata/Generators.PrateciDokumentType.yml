@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\PrateciDokumentType:
+Brendigo\Fiskalizacija\Generators\PrateciDokumentType:
     properties:
         oib:
             expose: true
@@ -29,7 +29,7 @@ Nticaric\Fiskalizacija\Generators\PrateciDokumentType:
             accessor:
                 getter: getBrPratecegDokumenta
                 setter: setBrPratecegDokumenta
-            type: Nticaric\Fiskalizacija\Generators\BrojPDType
+            type: Brendigo\Fiskalizacija\Generators\BrojPDType
         iznosUkupno:
             expose: true
             access_type: public_method

@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\ManifestType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\ManifestType:
     properties:
         id:
             expose: true
@@ -22,4 +22,4 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\ManifestType:
                 inline: true
                 entry_name: Reference
                 namespace: 'http://www.w3.org/2000/09/xmldsig#'
-            type: array<Nticaric\Fiskalizacija\Generators\Xmldsig\Reference>
+            type: array<Brendigo\Fiskalizacija\Generators\Xmldsig\Reference>

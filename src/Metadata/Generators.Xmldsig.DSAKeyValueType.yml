@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\DSAKeyValueType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\DSAKeyValueType:
     properties:
         p:
             expose: true

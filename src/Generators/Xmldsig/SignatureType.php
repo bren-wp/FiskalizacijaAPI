@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing SignatureType
@@ -16,22 +16,22 @@ class SignatureType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfo $signedInfo
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\SignedInfo $signedInfo
      */
     private $signedInfo = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureValue $signatureValue
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureValue $signatureValue
      */
     private $signatureValue = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfo $keyInfo
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\KeyInfo $keyInfo
      */
     private $keyInfo = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\ObjectXsd[] $object
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\ObjectXsd[] $object
      */
     private $object = [
         
@@ -62,7 +62,7 @@ class SignatureType
     /**
      * Gets as signedInfo
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfo
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\SignedInfo
      */
     public function getSignedInfo()
     {
@@ -72,10 +72,10 @@ class SignatureType
     /**
      * Sets a new signedInfo
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfo $signedInfo
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\SignedInfo $signedInfo
      * @return self
      */
-    public function setSignedInfo(\Nticaric\Fiskalizacija\Generators\Xmldsig\SignedInfo $signedInfo)
+    public function setSignedInfo(\Brendigo\Fiskalizacija\Generators\Xmldsig\SignedInfo $signedInfo)
     {
         $this->signedInfo = $signedInfo;
         return $this;
@@ -84,7 +84,7 @@ class SignatureType
     /**
      * Gets as signatureValue
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureValue
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureValue
      */
     public function getSignatureValue()
     {
@@ -94,10 +94,10 @@ class SignatureType
     /**
      * Sets a new signatureValue
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureValue $signatureValue
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureValue $signatureValue
      * @return self
      */
-    public function setSignatureValue(\Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureValue $signatureValue)
+    public function setSignatureValue(\Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureValue $signatureValue)
     {
         $this->signatureValue = $signatureValue;
         return $this;
@@ -106,7 +106,7 @@ class SignatureType
     /**
      * Gets as keyInfo
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfo
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\KeyInfo
      */
     public function getKeyInfo()
     {
@@ -116,10 +116,10 @@ class SignatureType
     /**
      * Sets a new keyInfo
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfo $keyInfo
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\KeyInfo $keyInfo
      * @return self
      */
-    public function setKeyInfo(?\Nticaric\Fiskalizacija\Generators\Xmldsig\KeyInfo $keyInfo = null)
+    public function setKeyInfo(?\Brendigo\Fiskalizacija\Generators\Xmldsig\KeyInfo $keyInfo = null)
     {
         $this->keyInfo = $keyInfo;
         return $this;
@@ -129,9 +129,9 @@ class SignatureType
      * Adds as object
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\ObjectXsd $object
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\ObjectXsd $object
      */
-    public function addToObject(\Nticaric\Fiskalizacija\Generators\Xmldsig\ObjectXsd $object)
+    public function addToObject(\Brendigo\Fiskalizacija\Generators\Xmldsig\ObjectXsd $object)
     {
         $this->object[] = $object;
         return $this;
@@ -162,7 +162,7 @@ class SignatureType
     /**
      * Gets as object
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\ObjectXsd[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\ObjectXsd[]
      */
     public function getObject()
     {
@@ -172,7 +172,7 @@ class SignatureType
     /**
      * Sets a new object
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\ObjectXsd[] $object
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\ObjectXsd[] $object
      * @return self
      */
     public function setObject(?array $object = null)

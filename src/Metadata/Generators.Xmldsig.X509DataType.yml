@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\X509DataType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\X509DataType:
     properties:
         x509IssuerSerial:
             expose: true
@@ -9,7 +9,7 @@ Nticaric\Fiskalizacija\Generators\Xmldsig\X509DataType:
             accessor:
                 getter: getX509IssuerSerial
                 setter: setX509IssuerSerial
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType
         x509SKI:
             expose: true
             access_type: public_method

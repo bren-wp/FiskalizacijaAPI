@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\RacunZahtjev\RacunZahtjevAType:
+Brendigo\Fiskalizacija\Generators\RacunZahtjev\RacunZahtjevAType:
     properties:
         id:
             expose: true
@@ -18,7 +18,7 @@ Nticaric\Fiskalizacija\Generators\RacunZahtjev\RacunZahtjevAType:
             accessor:
                 getter: getZaglavlje
                 setter: setZaglavlje
-            type: Nticaric\Fiskalizacija\Generators\ZaglavljeType
+            type: Brendigo\Fiskalizacija\Generators\ZaglavljeType
         racun:
             expose: true
             access_type: public_method
@@ -28,7 +28,7 @@ Nticaric\Fiskalizacija\Generators\RacunZahtjev\RacunZahtjevAType:
             accessor:
                 getter: getRacun
                 setter: setRacun
-            type: Nticaric\Fiskalizacija\Generators\RacunType
+            type: Brendigo\Fiskalizacija\Generators\RacunType
         signature:
             expose: true
             access_type: public_method
@@ -38,4 +38,4 @@ Nticaric\Fiskalizacija\Generators\RacunZahtjev\RacunZahtjevAType:
             accessor:
                 getter: getSignature
                 setter: setSignature
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\Signature
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\Signature

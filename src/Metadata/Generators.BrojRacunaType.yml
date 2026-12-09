@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\BrojRacunaType:
+Brendigo\Fiskalizacija\Generators\BrojRacunaType:
     properties:
         brOznRac:
             expose: true

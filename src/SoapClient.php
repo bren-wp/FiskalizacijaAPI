@@ -1,6 +1,5 @@
-<?php namespace Nticaric\Fiskalizacija;
+<?php namespace Brendigo\Fiskalizacija;
 
-use DOMDocument;
 use Exception;
 
 class SoapClient
@@ -30,6 +29,7 @@ class SoapClient
     public function send($payload)
     {
         $context = FiscalResponsePolicy::requestContext($payload);
+        F1Operation::assertEndpoint($this->url, $context['operation']);
         if (!array_key_exists('echo', $context)) {
             if ($this->responsePolicy === null) {
                 throw new \RuntimeException('Nedostaje pouzdana konfiguracija CIS certifikata.');
@@ -67,7 +67,7 @@ class SoapClient
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8']
+            CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8', 'SOAPAction: "'.$context['soapAction'].'"']
         ];
 
         try {
@@ -93,25 +93,7 @@ class SoapClient
 
     public function addEnvelope($xml)
     {
-        $XMLRequestDOMDoc = new DOMDocument();
-        if (!$XMLRequestDOMDoc->loadXML($xml, LIBXML_NONET) || $XMLRequestDOMDoc->doctype !== null) {
-            throw new \InvalidArgumentException('Neispravan XML zahtjev.');
-        }
-
-        $envelope = new DOMDocument();
-
-        $envelope->loadXML('<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
-            <soapenv:Body></soapenv:Body>
-        </soapenv:Envelope>');
-
-        $envelope->encoding = 'UTF-8';
-        $envelope->version  = '1.0';
-        $XMLRequestType     = $XMLRequestDOMDoc->documentElement->localName;
-        $XMLRequestTypeNode = $XMLRequestDOMDoc->getElementsByTagName($XMLRequestType)->item(0);
-        $XMLRequestTypeNode = $envelope->importNode($XMLRequestTypeNode, true);
-
-        $envelope->getElementsByTagName('Body')->item(0)->appendChild($XMLRequestTypeNode);
-        return $envelope->saveXML();
+        return SoapEnvelope::wrap($xml)->saveXML();
     }
 
     public function parseResponse($response, $code = 4, ?string $requestPayload = null)

@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethodType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\CanonicalizationMethodType:
     properties:
         algorithm:
             expose: true

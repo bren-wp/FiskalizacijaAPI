@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType:
+Brendigo\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType:
     properties:
         x509IssuerName:
             expose: true

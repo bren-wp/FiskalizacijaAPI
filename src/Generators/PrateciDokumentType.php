@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing PrateciDokumentType
@@ -27,7 +27,7 @@ class PrateciDokumentType
     /**
      * Broj prateceg dokumenta.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\BrojPDType $brPratecegDokumenta
+     * @var \Brendigo\Fiskalizacija\Generators\BrojPDType $brPratecegDokumenta
      */
     private $brPratecegDokumenta = null;
 
@@ -113,7 +113,7 @@ class PrateciDokumentType
      *
      * Broj prateceg dokumenta.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\BrojPDType
+     * @return \Brendigo\Fiskalizacija\Generators\BrojPDType
      */
     public function getBrPratecegDokumenta()
     {
@@ -125,10 +125,10 @@ class PrateciDokumentType
      *
      * Broj prateceg dokumenta.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\BrojPDType $brPratecegDokumenta
+     * @param \Brendigo\Fiskalizacija\Generators\BrojPDType $brPratecegDokumenta
      * @return self
      */
-    public function setBrPratecegDokumenta(\Nticaric\Fiskalizacija\Generators\BrojPDType $brPratecegDokumenta)
+    public function setBrPratecegDokumenta(\Brendigo\Fiskalizacija\Generators\BrojPDType $brPratecegDokumenta)
     {
         $this->brPratecegDokumenta = $brPratecegDokumenta;
         return $this;

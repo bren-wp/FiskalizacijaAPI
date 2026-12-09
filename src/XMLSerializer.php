@@ -1,4 +1,4 @@
-<?php namespace Nticaric\Fiskalizacija;
+<?php namespace Brendigo\Fiskalizacija;
 
 use GoetasWebservices\Xsd\XsdToPhpRuntime\Jms\Handler\BaseTypesHandler;
 use GoetasWebservices\Xsd\XsdToPhpRuntime\Jms\Handler\XmlSchemaDateHandler;
@@ -19,7 +19,7 @@ class XMLSerializer
         $serializerBuilder = SerializerBuilder::create();
         $metaDataDir       = dirname(__DIR__) . '/src/Metadata';
 
-        $serializerBuilder->addMetadataDir($metaDataDir, 'Nticaric\Fiskalizacija');
+        $serializerBuilder->addMetadataDir($metaDataDir, 'Brendigo\Fiskalizacija');
         $serializerBuilder->configureHandlers(function (HandlerRegistryInterface $handler) use ($serializerBuilder) {
             $serializerBuilder->addDefaultHandlers();
             $handler->registerSubscribingHandler(new BaseTypesHandler()); // XMLSchema List handling

@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing KeyInfoType
@@ -21,22 +21,22 @@ class KeyInfoType
     private $keyName = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValue $keyValue
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\KeyValue $keyValue
      */
     private $keyValue = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\RetrievalMethod $retrievalMethod
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\RetrievalMethod $retrievalMethod
      */
     private $retrievalMethod = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\X509Data $x509Data
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\X509Data $x509Data
      */
     private $x509Data = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\PGPData $pGPData
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\PGPData $pGPData
      */
     private $pGPData = null;
 
@@ -97,7 +97,7 @@ class KeyInfoType
     /**
      * Gets as keyValue
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValue
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\KeyValue
      */
     public function getKeyValue()
     {
@@ -107,10 +107,10 @@ class KeyInfoType
     /**
      * Sets a new keyValue
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValue $keyValue
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\KeyValue $keyValue
      * @return self
      */
-    public function setKeyValue(?\Nticaric\Fiskalizacija\Generators\Xmldsig\KeyValue $keyValue = null)
+    public function setKeyValue(?\Brendigo\Fiskalizacija\Generators\Xmldsig\KeyValue $keyValue = null)
     {
         $this->keyValue = $keyValue;
         return $this;
@@ -119,7 +119,7 @@ class KeyInfoType
     /**
      * Gets as retrievalMethod
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\RetrievalMethod
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\RetrievalMethod
      */
     public function getRetrievalMethod()
     {
@@ -129,10 +129,10 @@ class KeyInfoType
     /**
      * Sets a new retrievalMethod
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\RetrievalMethod $retrievalMethod
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\RetrievalMethod $retrievalMethod
      * @return self
      */
-    public function setRetrievalMethod(?\Nticaric\Fiskalizacija\Generators\Xmldsig\RetrievalMethod $retrievalMethod = null)
+    public function setRetrievalMethod(?\Brendigo\Fiskalizacija\Generators\Xmldsig\RetrievalMethod $retrievalMethod = null)
     {
         $this->retrievalMethod = $retrievalMethod;
         return $this;
@@ -141,7 +141,7 @@ class KeyInfoType
     /**
      * Gets as x509Data
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\X509Data
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\X509Data
      */
     public function getX509Data()
     {
@@ -151,10 +151,10 @@ class KeyInfoType
     /**
      * Sets a new x509Data
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\X509Data $x509Data
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\X509Data $x509Data
      * @return self
      */
-    public function setX509Data(?\Nticaric\Fiskalizacija\Generators\Xmldsig\X509Data $x509Data = null)
+    public function setX509Data(?\Brendigo\Fiskalizacija\Generators\Xmldsig\X509Data $x509Data = null)
     {
         $this->x509Data = $x509Data;
         return $this;
@@ -163,7 +163,7 @@ class KeyInfoType
     /**
      * Gets as pGPData
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\PGPData
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\PGPData
      */
     public function getPGPData()
     {
@@ -173,10 +173,10 @@ class KeyInfoType
     /**
      * Sets a new pGPData
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\PGPData $pGPData
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\PGPData $pGPData
      * @return self
      */
-    public function setPGPData(?\Nticaric\Fiskalizacija\Generators\Xmldsig\PGPData $pGPData = null)
+    public function setPGPData(?\Brendigo\Fiskalizacija\Generators\Xmldsig\PGPData $pGPData = null)
     {
         $this->pGPData = $pGPData;
         return $this;

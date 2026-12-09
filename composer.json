@@ -1,14 +1,10 @@
 {
     "name": "brendigo/fiskalizacija",
-    "description": "PHP biblioteka za hrvatsku fiskalizaciju računa",
+    "description": "Fiskalizacija by Brendigo — PHP API za hrvatsku fiskalizaciju",
     "homepage": "https://github.com/bren-wp/FiskalizacijaAPI",
     "license": "MIT",
     "type": "library",
     "authors": [
-        {
-            "name": "Nenad Ticaric",
-            "email": "nticaric@gmail.com"
-        },
         {
             "name": "Brendigo",
             "role": "Maintainer"
@@ -33,7 +29,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Nticaric\\Fiskalizacija\\": "src/"
+            "Brendigo\\Fiskalizacija\\": "src/"
         }
     }
 }

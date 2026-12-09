@@ -1,6 +1,6 @@
 <?php
 
-use Nticaric\Fiskalizacija\ResponseParser;
+use Brendigo\Fiskalizacija\ResponseParser;
 use PHPUnit\Framework\TestCase;
 
 final class ResponseParserSecurityTest extends TestCase
@@ -55,12 +55,12 @@ final class ResponseParserSecurityTest extends TestCase
     public function testRejectsInsecureTransport(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new \Nticaric\Fiskalizacija\SoapClient('http://example.test');
+        new \Brendigo\Fiskalizacija\SoapClient('http://example.test');
     }
 
     public function testRejectsCredentialsInEndpoint(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new \Nticaric\Fiskalizacija\SoapClient('https://user:password@example.test');
+        new \Brendigo\Fiskalizacija\SoapClient('https://user:password@example.test');
     }
 }

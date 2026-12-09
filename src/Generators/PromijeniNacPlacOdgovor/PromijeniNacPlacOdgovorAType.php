@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\PromijeniNacPlacOdgovor;
+namespace Brendigo\Fiskalizacija\Generators\PromijeniNacPlacOdgovor;
 
 /**
  * Class representing PromijeniNacPlacOdgovorAType
@@ -15,24 +15,24 @@ class PromijeniNacPlacOdgovorAType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\ZaglavljeOdgovorType $zaglavlje
+     * @var \Brendigo\Fiskalizacija\Generators\ZaglavljeOdgovorType $zaglavlje
      */
     private $zaglavlje = null;
 
     /**
      * Poruka odgovora u slucaju uspjesne prijave promjene.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorukaOdgovoraType $porukaOdgovora
+     * @var \Brendigo\Fiskalizacija\Generators\PorukaOdgovoraType $porukaOdgovora
      */
     private $porukaOdgovora = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\GreskaType[] $greske
+     * @var \Brendigo\Fiskalizacija\Generators\GreskaType[] $greske
      */
     private $greske = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature
      */
     private $signature = null;
 
@@ -65,7 +65,7 @@ class PromijeniNacPlacOdgovorAType
     /**
      * Gets as zaglavlje
      *
-     * @return \Nticaric\Fiskalizacija\Generators\ZaglavljeOdgovorType
+     * @return \Brendigo\Fiskalizacija\Generators\ZaglavljeOdgovorType
      */
     public function getZaglavlje()
     {
@@ -75,10 +75,10 @@ class PromijeniNacPlacOdgovorAType
     /**
      * Sets a new zaglavlje
      *
-     * @param \Nticaric\Fiskalizacija\Generators\ZaglavljeOdgovorType $zaglavlje
+     * @param \Brendigo\Fiskalizacija\Generators\ZaglavljeOdgovorType $zaglavlje
      * @return self
      */
-    public function setZaglavlje(\Nticaric\Fiskalizacija\Generators\ZaglavljeOdgovorType $zaglavlje)
+    public function setZaglavlje(\Brendigo\Fiskalizacija\Generators\ZaglavljeOdgovorType $zaglavlje)
     {
         $this->zaglavlje = $zaglavlje;
         return $this;
@@ -89,7 +89,7 @@ class PromijeniNacPlacOdgovorAType
      *
      * Poruka odgovora u slucaju uspjesne prijave promjene.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorukaOdgovoraType
+     * @return \Brendigo\Fiskalizacija\Generators\PorukaOdgovoraType
      */
     public function getPorukaOdgovora()
     {
@@ -101,10 +101,10 @@ class PromijeniNacPlacOdgovorAType
      *
      * Poruka odgovora u slucaju uspjesne prijave promjene.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorukaOdgovoraType $porukaOdgovora
+     * @param \Brendigo\Fiskalizacija\Generators\PorukaOdgovoraType $porukaOdgovora
      * @return self
      */
-    public function setPorukaOdgovora(?\Nticaric\Fiskalizacija\Generators\PorukaOdgovoraType $porukaOdgovora = null)
+    public function setPorukaOdgovora(?\Brendigo\Fiskalizacija\Generators\PorukaOdgovoraType $porukaOdgovora = null)
     {
         $this->porukaOdgovora = $porukaOdgovora;
         return $this;
@@ -114,9 +114,9 @@ class PromijeniNacPlacOdgovorAType
      * Adds as greska
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\GreskaType $greska
+     * @param \Brendigo\Fiskalizacija\Generators\GreskaType $greska
      */
-    public function addToGreske(\Nticaric\Fiskalizacija\Generators\GreskaType $greska)
+    public function addToGreske(\Brendigo\Fiskalizacija\Generators\GreskaType $greska)
     {
         $this->greske[] = $greska;
         return $this;
@@ -147,7 +147,7 @@ class PromijeniNacPlacOdgovorAType
     /**
      * Gets as greske
      *
-     * @return \Nticaric\Fiskalizacija\Generators\GreskaType[]
+     * @return \Brendigo\Fiskalizacija\Generators\GreskaType[]
      */
     public function getGreske()
     {
@@ -157,7 +157,7 @@ class PromijeniNacPlacOdgovorAType
     /**
      * Sets a new greske
      *
-     * @param \Nticaric\Fiskalizacija\Generators\GreskaType[] $greske
+     * @param \Brendigo\Fiskalizacija\Generators\GreskaType[] $greske
      * @return self
      */
     public function setGreske(?array $greske = null)
@@ -169,7 +169,7 @@ class PromijeniNacPlacOdgovorAType
     /**
      * Gets as signature
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature
      */
     public function getSignature()
     {
@@ -179,10 +179,10 @@ class PromijeniNacPlacOdgovorAType
     /**
      * Sets a new signature
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature
      * @return self
      */
-    public function setSignature(?\Nticaric\Fiskalizacija\Generators\Xmldsig\Signature $signature = null)
+    public function setSignature(?\Brendigo\Fiskalizacija\Generators\Xmldsig\Signature $signature = null)
     {
         $this->signature = $signature;
         return $this;

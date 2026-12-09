@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing PdvType
@@ -11,7 +11,7 @@ namespace Nticaric\Fiskalizacija\Generators;
 class PdvType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\PorezType[] $porez
+     * @var \Brendigo\Fiskalizacija\Generators\PorezType[] $porez
      */
     private $porez = [
         
@@ -21,9 +21,9 @@ class PdvType
      * Adds as porez
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType $porez
      */
-    public function addToPorez(\Nticaric\Fiskalizacija\Generators\PorezType $porez)
+    public function addToPorez(\Brendigo\Fiskalizacija\Generators\PorezType $porez)
     {
         $this->porez[] = $porez;
         return $this;
@@ -54,7 +54,7 @@ class PdvType
     /**
      * Gets as porez
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezType[]
      */
     public function getPorez()
     {
@@ -64,7 +64,7 @@ class PdvType
     /**
      * Sets a new porez
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType[] $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType[] $porez
      * @return self
      */
     public function setPorez(array $porez)

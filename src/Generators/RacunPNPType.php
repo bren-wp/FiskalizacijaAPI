@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
 /**
  * Class representing RacunPNPType
@@ -41,21 +41,21 @@ class RacunPNPType
     /**
      * Broj racuna.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\BrojRacunaType $brRac
+     * @var \Brendigo\Fiskalizacija\Generators\BrojRacunaType $brRac
      */
     private $brRac = null;
 
     /**
      * Porez na dodanu vrijednost.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorezType[] $pdv
+     * @var \Brendigo\Fiskalizacija\Generators\PorezType[] $pdv
      */
     private $pdv = null;
 
     /**
      * Porez na potrosnju.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorezType[] $pnp
+     * @var \Brendigo\Fiskalizacija\Generators\PorezType[] $pnp
      */
     private $pnp = null;
 
@@ -64,7 +64,7 @@ class RacunPNPType
      *  Navode se ostali porezi koji se mogu pojaviti na racunu osim PDV-a i poreza na potrosnju.
      *  Npr. porez na luksuz.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
+     * @var \Brendigo\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
      */
     private $ostaliPor = null;
 
@@ -95,7 +95,7 @@ class RacunPNPType
     /**
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
-     * @var \Nticaric\Fiskalizacija\Generators\NaknadaType[] $naknade
+     * @var \Brendigo\Fiskalizacija\Generators\NaknadaType[] $naknade
      */
     private $naknade = null;
 
@@ -158,7 +158,7 @@ class RacunPNPType
     private $specNamj = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType $prateciDokument
+     * @var \Brendigo\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType $prateciDokument
      */
     private $prateciDokument = null;
 
@@ -280,7 +280,7 @@ class RacunPNPType
      *
      * Broj racuna.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\BrojRacunaType
+     * @return \Brendigo\Fiskalizacija\Generators\BrojRacunaType
      */
     public function getBrRac()
     {
@@ -292,10 +292,10 @@ class RacunPNPType
      *
      * Broj racuna.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\BrojRacunaType $brRac
+     * @param \Brendigo\Fiskalizacija\Generators\BrojRacunaType $brRac
      * @return self
      */
-    public function setBrRac(\Nticaric\Fiskalizacija\Generators\BrojRacunaType $brRac)
+    public function setBrRac(\Brendigo\Fiskalizacija\Generators\BrojRacunaType $brRac)
     {
         $this->brRac = $brRac;
         return $this;
@@ -307,9 +307,9 @@ class RacunPNPType
      * Porez na dodanu vrijednost.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType $porez
      */
-    public function addToPdv(\Nticaric\Fiskalizacija\Generators\PorezType $porez)
+    public function addToPdv(\Brendigo\Fiskalizacija\Generators\PorezType $porez)
     {
         $this->pdv[] = $porez;
         return $this;
@@ -346,7 +346,7 @@ class RacunPNPType
      *
      * Porez na dodanu vrijednost.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezType[]
      */
     public function getPdv()
     {
@@ -358,7 +358,7 @@ class RacunPNPType
      *
      * Porez na dodanu vrijednost.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType[] $pdv
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType[] $pdv
      * @return self
      */
     public function setPdv(?array $pdv = null)
@@ -373,9 +373,9 @@ class RacunPNPType
      * Porez na potrosnju.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType $porez
      */
-    public function addToPnp(\Nticaric\Fiskalizacija\Generators\PorezType $porez)
+    public function addToPnp(\Brendigo\Fiskalizacija\Generators\PorezType $porez)
     {
         $this->pnp[] = $porez;
         return $this;
@@ -412,7 +412,7 @@ class RacunPNPType
      *
      * Porez na potrosnju.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezType[]
      */
     public function getPnp()
     {
@@ -424,7 +424,7 @@ class RacunPNPType
      *
      * Porez na potrosnju.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezType[] $pnp
+     * @param \Brendigo\Fiskalizacija\Generators\PorezType[] $pnp
      * @return self
      */
     public function setPnp(?array $pnp = null)
@@ -441,9 +441,9 @@ class RacunPNPType
      *  Npr. porez na luksuz.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\PorezOstaloType $porez
+     * @param \Brendigo\Fiskalizacija\Generators\PorezOstaloType $porez
      */
-    public function addToOstaliPor(\Nticaric\Fiskalizacija\Generators\PorezOstaloType $porez)
+    public function addToOstaliPor(\Brendigo\Fiskalizacija\Generators\PorezOstaloType $porez)
     {
         $this->ostaliPor[] = $porez;
         return $this;
@@ -486,7 +486,7 @@ class RacunPNPType
      *  Navode se ostali porezi koji se mogu pojaviti na racunu osim PDV-a i poreza na potrosnju.
      *  Npr. porez na luksuz.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\PorezOstaloType[]
+     * @return \Brendigo\Fiskalizacija\Generators\PorezOstaloType[]
      */
     public function getOstaliPor()
     {
@@ -500,7 +500,7 @@ class RacunPNPType
      *  Navode se ostali porezi koji se mogu pojaviti na racunu osim PDV-a i poreza na potrosnju.
      *  Npr. porez na luksuz.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
+     * @param \Brendigo\Fiskalizacija\Generators\PorezOstaloType[] $ostaliPor
      * @return self
      */
     public function setOstaliPor(?array $ostaliPor = null)
@@ -599,9 +599,9 @@ class RacunPNPType
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\NaknadaType $naknada
+     * @param \Brendigo\Fiskalizacija\Generators\NaknadaType $naknada
      */
-    public function addToNaknade(\Nticaric\Fiskalizacija\Generators\NaknadaType $naknada)
+    public function addToNaknade(\Brendigo\Fiskalizacija\Generators\NaknadaType $naknada)
     {
         $this->naknade[] = $naknada;
         return $this;
@@ -638,7 +638,7 @@ class RacunPNPType
      *
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
-     * @return \Nticaric\Fiskalizacija\Generators\NaknadaType[]
+     * @return \Brendigo\Fiskalizacija\Generators\NaknadaType[]
      */
     public function getNaknade()
     {
@@ -650,7 +650,7 @@ class RacunPNPType
      *
      * Naknade koje se mogu pojaviti na racunu tipa povratna naknada za ambalazu i sl.
      *
-     * @param \Nticaric\Fiskalizacija\Generators\NaknadaType[] $naknade
+     * @param \Brendigo\Fiskalizacija\Generators\NaknadaType[] $naknade
      * @return self
      */
     public function setNaknade(?array $naknade = null)
@@ -862,7 +862,7 @@ class RacunPNPType
     /**
      * Gets as prateciDokument
      *
-     * @return \Nticaric\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType
+     * @return \Brendigo\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType
      */
     public function getPrateciDokument()
     {
@@ -872,10 +872,10 @@ class RacunPNPType
     /**
      * Sets a new prateciDokument
      *
-     * @param \Nticaric\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType $prateciDokument
+     * @param \Brendigo\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType $prateciDokument
      * @return self
      */
-    public function setPrateciDokument(?\Nticaric\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType $prateciDokument = null)
+    public function setPrateciDokument(?\Brendigo\Fiskalizacija\Generators\RacunPNPType\PrateciDokumentAType $prateciDokument = null)
     {
         $this->prateciDokument = $prateciDokument;
         return $this;

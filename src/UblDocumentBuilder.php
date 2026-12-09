@@ -1,0 +1,182 @@
+<?php
+declare(strict_types=1);
+
+namespace Brendigo\Fiskalizacija;
+
+use DOMDocument;
+use DOMElement;
+use InvalidArgumentException;
+
+/** Domaći EUR račun ili odobrenje, PDV kategorija S, cijene u centima. */
+final class UblDocumentBuilder
+{
+    private const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
+    private const CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
+    private const CUSTOMIZATION = 'urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0';
+
+    public function __construct(private HrSchematronValidator $validator) {}
+
+    /** @param array $data Dokument, stranke i stavke prema dokumentiranom ograničenom profilu. */
+    public function buildInvoice(array $data): string
+    {
+        return $this->build($data, false);
+    }
+
+    public function buildCreditNote(array $data): string
+    {
+        return $this->build($data, true);
+    }
+
+    private static function string(array $data, string $key): string
+    {
+        $v = $data[$key] ?? null;
+        if (!is_string($v) || trim($v) === '' || strlen($v) > 1024) {
+            throw new InvalidArgumentException('Neispravno ili nedostaje polje: '.$key);
+        }
+        return $v;
+    }
+
+    private static function integer(array $data, string $key, int $min, int $max): int
+    {
+        $v = $data[$key] ?? null;
+        if (!is_int($v) || $v < $min || $v > $max) {
+            throw new InvalidArgumentException('Neispravno cjelobrojno polje: '.$key);
+        }
+        return $v;
+    }
+
+    private static function add(DOMElement $parent, string $prefix, string $name, ?string $value = null, array $attributes = []): DOMElement
+    {
+        $doc = $parent->ownerDocument;
+        $el = $doc->createElementNS($prefix === 'cbc' ? self::CBC : self::CAC, $prefix.':'.$name);
+        if ($value !== null) {
+            $el->appendChild($doc->createTextNode($value));
+        }
+        foreach ($attributes as $key => $val) {
+            $el->setAttribute($key, $val);
+        }
+        return $parent->appendChild($el);
+    }
+
+    private static function amount(DOMElement $parent, string $name, int $cents): void
+    {
+        self::add($parent, 'cbc', $name, intdiv($cents, 100).'.'.str_pad((string)($cents % 100), 2, '0', STR_PAD_LEFT), ['currencyID'=>'EUR']);
+    }
+
+    private static function party(DOMElement $root, string $type, array $data): DOMElement
+    {
+        $parent = self::add($root, 'cac', $type);
+        $party = self::add($parent, 'cac', 'Party');
+        $oib = self::string($data, 'oib');
+        if (!preg_match('/^[0-9]{11}$/D', $oib)) {
+            throw new InvalidArgumentException('OIB mora imati 11 znamenki.');
+        }
+        self::add($party, 'cbc', 'EndpointID', $oib, ['schemeID'=>'9934']);
+        $address = self::add($party, 'cac', 'PostalAddress');
+        self::add($address, 'cbc', 'StreetName', self::string($data, 'street'));
+        self::add($address, 'cbc', 'CityName', self::string($data, 'city'));
+        self::add($address, 'cbc', 'PostalZone', self::string($data, 'postalCode'));
+        self::add(self::add($address, 'cac', 'Country'), 'cbc', 'IdentificationCode', 'HR');
+        $tax = self::add($party, 'cac', 'PartyTaxScheme');
+        self::add($tax, 'cbc', 'CompanyID', 'HR'.$oib);
+        self::add(self::add($tax, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
+        self::add(self::add($party, 'cac', 'PartyLegalEntity'), 'cbc', 'RegistrationName', self::string($data, 'name'));
+        return $parent;
+    }
+
+    private static function category(DOMElement $parent, string $name, int $rate): void
+    {
+        $cat = self::add($parent, 'cac', $name);
+        self::add($cat, 'cbc', 'ID', 'S');
+        self::add($cat, 'cbc', 'Name', 'HR:PDV'.$rate);
+        self::add($cat, 'cbc', 'Percent', (string)$rate);
+        self::add(self::add($cat, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
+    }
+
+    private function build(array $data, bool $credit): string
+    {
+        if (PHP_INT_SIZE < 8) {
+            throw new InvalidArgumentException('Za izračun iznosa potreban je 64-bitni PHP.');
+        }
+        $lines = $data['lines'] ?? null;
+        if (!is_array($lines) || !array_is_list($lines) || count($lines) < 1 || count($lines) > 1000) {
+            throw new InvalidArgumentException('Potrebno je od jedne do 1000 stavki.');
+        }
+        $type = $credit ? 'CreditNote' : 'Invoice';
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $root = $doc->appendChild($doc->createElementNS('urn:oasis:names:specification:ubl:schema:xsd:'.$type.'-2', $type));
+        self::add($root, 'cbc', 'CustomizationID', self::CUSTOMIZATION);
+        self::add($root, 'cbc', 'ProfileID', self::string($data, 'profile'));
+        self::add($root, 'cbc', 'ID', self::string($data, 'id'));
+        self::add($root, 'cbc', 'IssueDate', self::string($data, 'issueDate'));
+        self::add($root, 'cbc', 'IssueTime', self::string($data, 'issueTime'));
+        if (!$credit) {
+            self::add($root, 'cbc', 'DueDate', self::string($data, 'dueDate'));
+        }
+        self::add($root, 'cbc', $type.'TypeCode', $credit ? '381' : '380');
+        self::add($root, 'cbc', 'DocumentCurrencyCode', 'EUR');
+        if ($credit) {
+            $ref = self::add(self::add($root, 'cac', 'BillingReference'), 'cac', 'InvoiceDocumentReference');
+            self::add($ref, 'cbc', 'ID', self::string($data, 'originalId'));
+            self::add($ref, 'cbc', 'IssueDate', self::string($data, 'originalDate'));
+        }
+        $supplier = self::party($root, 'AccountingSupplierParty', $data['supplier']);
+        $seller = self::add($supplier, 'cac', 'SellerContact');
+        self::add($seller, 'cbc', 'ID', self::string($data, 'operatorOib'));
+        self::add($seller, 'cbc', 'Name', self::string($data, 'operatorName'));
+        self::party($root, 'AccountingCustomerParty', $data['customer']);
+        if (!$credit) {
+            $payment = self::add($root, 'cac', 'PaymentMeans');
+            self::add($payment, 'cbc', 'PaymentMeansCode', '30');
+            self::add(self::add($payment, 'cac', 'PayeeFinancialAccount'), 'cbc', 'ID', self::string($data, 'iban'));
+        }
+        $groups = [];
+        $net = 0;
+        $calculated = [];
+        foreach ($lines as $line) {
+            $quantity = self::integer($line, 'quantity', 1, 100000);
+            $price = self::integer($line, 'unitPriceCents', 1, 100000000);
+            $rate = self::integer($line, 'vatRate', 5, 25);
+            if (!in_array($rate, [5,13,25], true)) {
+                throw new InvalidArgumentException('Ovaj profil podržava isključivo stope PDV 5, 13 i 25.');
+            }
+            $total = $quantity * $price;
+            $net += $total;
+            $groups[$rate] = ($groups[$rate] ?? 0) + $total;
+            $calculated[] = [$line,$quantity,$price,$rate,$total];
+        }
+        $taxTotal = 0;
+        $taxes = [];
+        foreach ($groups as $rate=>$subtotal) {
+            $taxes[$rate] = intdiv($subtotal*$rate+50, 100);
+            $taxTotal += $taxes[$rate];
+        }
+        $tax = self::add($root, 'cac', 'TaxTotal');
+        self::amount($tax, 'TaxAmount', $taxTotal);
+        foreach ($groups as $rate=>$subtotal) {
+            $sub = self::add($tax, 'cac', 'TaxSubtotal');
+            self::amount($sub, 'TaxableAmount', $subtotal);
+            self::amount($sub, 'TaxAmount', $taxes[$rate]);
+            self::category($sub, 'TaxCategory', $rate);
+        }
+        $monetary = self::add($root, 'cac', 'LegalMonetaryTotal');
+        self::amount($monetary, 'LineExtensionAmount', $net);
+        self::amount($monetary, 'TaxExclusiveAmount', $net);
+        self::amount($monetary, 'TaxInclusiveAmount', $net+$taxTotal);
+        self::amount($monetary, 'PayableAmount', $net+$taxTotal);
+        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total]) {
+            $node = self::add($root, 'cac', $type.'Line');
+            self::add($node, 'cbc', 'ID', (string)($i+1));
+            self::add($node, 'cbc', $credit ? 'CreditedQuantity' : 'InvoicedQuantity', (string)$quantity, ['unitCode'=>self::string($line,'unitCode')]);
+            self::amount($node, 'LineExtensionAmount', $total);
+            $item = self::add($node, 'cac', 'Item');
+            self::add($item, 'cbc', 'Name', self::string($line, 'name'));
+            self::add(self::add($item, 'cac', 'CommodityClassification'), 'cbc', 'ItemClassificationCode', self::string($line,'kpd'), ['listID'=>'CG']);
+            self::category($item, 'ClassifiedTaxCategory', $rate);
+            self::amount(self::add($node, 'cac', 'Price'), 'PriceAmount', $price);
+        }
+        $xml = $doc->saveXML();
+        $this->validator->validate($xml);
+        return $xml;
+    }
+}

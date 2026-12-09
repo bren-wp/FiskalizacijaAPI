@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing SignaturePropertiesType
@@ -16,7 +16,7 @@ class SignaturePropertiesType
     private $id = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureProperty[] $signatureProperty
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureProperty[] $signatureProperty
      */
     private $signatureProperty = [
         
@@ -48,9 +48,9 @@ class SignaturePropertiesType
      * Adds as signatureProperty
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureProperty $signatureProperty
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureProperty $signatureProperty
      */
-    public function addToSignatureProperty(\Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureProperty $signatureProperty)
+    public function addToSignatureProperty(\Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureProperty $signatureProperty)
     {
         $this->signatureProperty[] = $signatureProperty;
         return $this;
@@ -81,7 +81,7 @@ class SignaturePropertiesType
     /**
      * Gets as signatureProperty
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureProperty[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureProperty[]
      */
     public function getSignatureProperty()
     {
@@ -91,7 +91,7 @@ class SignaturePropertiesType
     /**
      * Sets a new signatureProperty
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\SignatureProperty[] $signatureProperty
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\SignatureProperty[] $signatureProperty
      * @return self
      */
     public function setSignatureProperty(array $signatureProperty)

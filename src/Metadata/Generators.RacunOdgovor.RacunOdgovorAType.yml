@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType:
+Brendigo\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType:
     properties:
         id:
             expose: true
@@ -18,7 +18,7 @@ Nticaric\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType:
             accessor:
                 getter: getZaglavlje
                 setter: setZaglavlje
-            type: Nticaric\Fiskalizacija\Generators\ZaglavljeOdgovorType
+            type: Brendigo\Fiskalizacija\Generators\ZaglavljeOdgovorType
         jir:
             expose: true
             access_type: public_method
@@ -38,7 +38,7 @@ Nticaric\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType:
             accessor:
                 getter: getGreske
                 setter: setGreske
-            type: array<Nticaric\Fiskalizacija\Generators\GreskaType>
+            type: array<Brendigo\Fiskalizacija\Generators\GreskaType>
             xml_list:
                 inline: false
                 entry_name: Greska
@@ -53,4 +53,4 @@ Nticaric\Fiskalizacija\Generators\RacunOdgovor\RacunOdgovorAType:
             accessor:
                 getter: getSignature
                 setter: setSignature
-            type: Nticaric\Fiskalizacija\Generators\Xmldsig\Signature
+            type: Brendigo\Fiskalizacija\Generators\Xmldsig\Signature

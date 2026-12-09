@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing ReferenceType
@@ -26,12 +26,12 @@ class ReferenceType
     private $type = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
      */
     private $transforms = null;
 
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\DigestMethod $digestMethod
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\DigestMethod $digestMethod
      */
     private $digestMethod = null;
 
@@ -110,9 +110,9 @@ class ReferenceType
      * Adds as transform
      *
      * @return self
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform $transform
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform $transform
      */
-    public function addToTransforms(\Nticaric\Fiskalizacija\Generators\Xmldsig\Transform $transform)
+    public function addToTransforms(\Brendigo\Fiskalizacija\Generators\Xmldsig\Transform $transform)
     {
         $this->transforms[] = $transform;
         return $this;
@@ -143,7 +143,7 @@ class ReferenceType
     /**
      * Gets as transforms
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[]
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[]
      */
     public function getTransforms()
     {
@@ -153,7 +153,7 @@ class ReferenceType
     /**
      * Sets a new transforms
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\Transform[] $transforms
      * @return self
      */
     public function setTransforms(?array $transforms = null)
@@ -165,7 +165,7 @@ class ReferenceType
     /**
      * Gets as digestMethod
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\DigestMethod
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\DigestMethod
      */
     public function getDigestMethod()
     {
@@ -175,10 +175,10 @@ class ReferenceType
     /**
      * Sets a new digestMethod
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\DigestMethod $digestMethod
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\DigestMethod $digestMethod
      * @return self
      */
-    public function setDigestMethod(\Nticaric\Fiskalizacija\Generators\Xmldsig\DigestMethod $digestMethod)
+    public function setDigestMethod(\Brendigo\Fiskalizacija\Generators\Xmldsig\DigestMethod $digestMethod)
     {
         $this->digestMethod = $digestMethod;
         return $this;

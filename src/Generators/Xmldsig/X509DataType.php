@@ -1,6 +1,6 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
+namespace Brendigo\Fiskalizacija\Generators\Xmldsig;
 
 /**
  * Class representing X509DataType
@@ -11,7 +11,7 @@ namespace Nticaric\Fiskalizacija\Generators\Xmldsig;
 class X509DataType
 {
     /**
-     * @var \Nticaric\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType $x509IssuerSerial
+     * @var \Brendigo\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType $x509IssuerSerial
      */
     private $x509IssuerSerial = null;
 
@@ -38,7 +38,7 @@ class X509DataType
     /**
      * Gets as x509IssuerSerial
      *
-     * @return \Nticaric\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType
+     * @return \Brendigo\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType
      */
     public function getX509IssuerSerial()
     {
@@ -48,10 +48,10 @@ class X509DataType
     /**
      * Sets a new x509IssuerSerial
      *
-     * @param \Nticaric\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType $x509IssuerSerial
+     * @param \Brendigo\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType $x509IssuerSerial
      * @return self
      */
-    public function setX509IssuerSerial(?\Nticaric\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType $x509IssuerSerial = null)
+    public function setX509IssuerSerial(?\Brendigo\Fiskalizacija\Generators\Xmldsig\X509IssuerSerialType $x509IssuerSerial = null)
     {
         $this->x509IssuerSerial = $x509IssuerSerial;
         return $this;

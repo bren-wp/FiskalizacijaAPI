@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\RacunPDType\PrateciDokumentAType:
+Brendigo\Fiskalizacija\Generators\RacunPDType\PrateciDokumentAType:
     properties:
         jirPD:
             expose: true

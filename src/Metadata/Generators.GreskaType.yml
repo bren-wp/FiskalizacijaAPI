@@ -1,4 +1,4 @@
-Nticaric\Fiskalizacija\Generators\GreskaType:
+Brendigo\Fiskalizacija\Generators\GreskaType:
     properties:
         sifraGreske:
             expose: true

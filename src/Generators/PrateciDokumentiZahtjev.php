@@ -1,8 +1,8 @@
 <?php
 
-namespace Nticaric\Fiskalizacija\Generators;
+namespace Brendigo\Fiskalizacija\Generators;
 
-use Nticaric\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtjevAType;
+use Brendigo\Fiskalizacija\Generators\PrateciDokumentiZahtjev\PrateciDokumentiZahtjevAType;
 
 /**
  * Class representing PrateciDokumentiZahtjev
