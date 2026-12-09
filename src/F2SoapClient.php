@@ -79,7 +79,7 @@ final class F2SoapClient
         if ($this->journal === null) {
             throw new RuntimeException('Za mrežno slanje potreban je trajni F2 dnevnik.');
         }
-        $this->journal->claim($this->environment,'request',$context['localId']);
+        $this->journal->begin($this->environment,$context['localId'],$soap);
         $ch = curl_init();
         if ($ch === false) {
             throw new RuntimeException('F2 transport nije dostupan.');
@@ -108,7 +108,10 @@ final class F2SoapClient
             if ($ok === false || $tooLarge || curl_getinfo($ch,CURLINFO_HTTP_CODE)!==200) {
                 throw new RuntimeException('F2 ishod nije potvrđen; ne ponavljajte zahtjev automatski.');
             }
-            return $this->authenticateResponse($response,$context);
+            $this->journal->recordResponse($this->environment,$context['localId'],$response);
+            $result=$this->authenticateResponse($response,$context);
+            $this->journal->complete($this->environment,$context['localId'],$result);
+            return $result;
         } finally {
             curl_close($ch);
         }
