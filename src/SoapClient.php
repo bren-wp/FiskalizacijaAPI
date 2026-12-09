@@ -30,6 +30,7 @@ class SoapClient
     public function send($payload)
     {
         $context = FiscalResponsePolicy::requestContext($payload);
+        F1Operation::assertEndpoint($this->url, $context['operation']);
         if (!array_key_exists('echo', $context)) {
             if ($this->responsePolicy === null) {
                 throw new \RuntimeException('Nedostaje pouzdana konfiguracija CIS certifikata.');
@@ -67,7 +68,7 @@ class SoapClient
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8']
+            CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8', 'SOAPAction: "'.$context['soapAction'].'"']
         ];
 
         try {
