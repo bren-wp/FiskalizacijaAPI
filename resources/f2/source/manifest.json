@@ -1,0 +1,219 @@
+{
+  "status": "source-acquisition-only",
+  "packages": [
+    {
+      "file": "efiskalizacija-2026-02-12.zip",
+      "label": "eFiskalizacija Schema",
+      "published": "2026-02-12",
+      "source": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/175",
+      "effective_url": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/175",
+      "sha256": "7ca59ff821069acee929fc53f9872670206b831d034f70c27960cb1d2346eebd",
+      "bytes": 8091,
+      "entries": [
+        {
+          "path": "eFiskalizacijaService.wsdl",
+          "bytes": 2539,
+          "crc32": "5318e7f8"
+        },
+        {
+          "path": "eFiskalizacijaSchema.xsd",
+          "bytes": 59506,
+          "crc32": "62e02e9c"
+        }
+      ]
+    },
+    {
+      "file": "eizvjestavanje-2026-02-12.zip",
+      "label": "eIzvještavanje Schema",
+      "published": "2026-02-12",
+      "source": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/187",
+      "effective_url": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/187",
+      "sha256": "a559b9ef7dc413ada4b81cc6ce56030f1efc1e0abf8e7f2712d834080ae79103",
+      "bytes": 14711,
+      "entries": [
+        {
+          "path": "eIzvjestavanjeSchema/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "eIzvjestavanjeSchema/eIzvjestavanjeSchema.xsd",
+          "bytes": 84699,
+          "crc32": "72e80f22"
+        },
+        {
+          "path": "eIzvjestavanjeSchema/eIzvjestavanjeService.wsdl",
+          "bytes": 6602,
+          "crc32": "6f8622cc"
+        }
+      ]
+    },
+    {
+      "file": "hr-cius-validator-2026-03-13.zip",
+      "label": "Validator",
+      "published": "2026-03-13",
+      "source": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/197",
+      "effective_url": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/197",
+      "sha256": "d6250b00b1cd385c835e3dd4c3abc71a683e9b890f04f41c0ae1e04f3c3e790c",
+      "bytes": 284940,
+      "entries": [
+        {
+          "path": "HRUBLSchematron_13032026-2/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "HRUBLSchematron_13032026-2/HR-UBL-Schematron-Uputa.pdf",
+          "bytes": 283868,
+          "crc32": "acf9488f"
+        },
+        {
+          "path": "HRUBLSchematron_13032026-2/HRUBLSchematron/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "HRUBLSchematron_13032026-2/HRUBLSchematron/codelist/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "HRUBLSchematron_13032026-2/HRUBLSchematron/codelist/HR-CIUS-EXT-EN16931-UBL-codes.sch",
+          "bytes": 31486,
+          "crc32": "9657cf9e"
+        },
+        {
+          "path": "HRUBLSchematron_13032026-2/HRUBLSchematron/HR-CIUS-EXT-EN16931-UBL.sch",
+          "bytes": 41048,
+          "crc32": "a355b70a"
+        }
+      ]
+    },
+    {
+      "file": "ubl21-2026-04-15.zip",
+      "label": "UBL2.1 eRačun",
+      "published": "2026-04-15",
+      "source": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/198",
+      "effective_url": "https://porezna.gov.hr/fiskalizacija/api/dokumenti/198",
+      "sha256": "549ced211d2b463db0e5821ed9e604580140aa1870ee8636d207206d872c8388",
+      "bytes": 204112,
+      "entries": [
+        {
+          "path": "UBL2.1 eRačun/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/CCTS_CCT_SchemaModule-2.1.xsd",
+          "bytes": 45999,
+          "crc32": "2d3a7a90"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/HRExtensionAggregateComponents-1.xsd",
+          "bytes": 5897,
+          "crc32": "fdd66afe"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-CommonAggregateComponents-2.1.xsd",
+          "bytes": 2460242,
+          "crc32": "90743de0"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-CommonBasicComponents-2.1.xsd",
+          "bytes": 225283,
+          "crc32": "d89067e3"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-CommonExtensionComponents-2.1.xsd",
+          "bytes": 10448,
+          "crc32": "49ab77a4"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-CommonSignatureComponents-2.1.xsd",
+          "bytes": 5648,
+          "crc32": "00c17b43"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-CoreComponentParameters-2.1.xsd",
+          "bytes": 3236,
+          "crc32": "3efaa833"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-ExtensionContentDataType-2.1.xsd",
+          "bytes": 3654,
+          "crc32": "a70da457"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-QualifiedDataTypes-2.1.xsd",
+          "bytes": 3659,
+          "crc32": "76bf0d96"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-SignatureAggregateComponents-2.1.xsd",
+          "bytes": 7921,
+          "crc32": "325d69c7"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-SignatureBasicComponents-2.1.xsd",
+          "bytes": 4284,
+          "crc32": "5f4ca019"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-UnqualifiedDataTypes-2.1.xsd",
+          "bytes": 27853,
+          "crc32": "621586e9"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-XAdESv132-2.1.xsd",
+          "bytes": 22140,
+          "crc32": "d01824c0"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-XAdESv132.xsd",
+          "bytes": 22094,
+          "crc32": "fc96e7bc"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-XAdESv141-2.1.xsd",
+          "bytes": 1341,
+          "crc32": "4a53e579"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-XAdESv141.xsd",
+          "bytes": 1291,
+          "crc32": "caa82e2e"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/common/UBL-xmldsig-core-schema-2.1.xsd",
+          "bytes": 11080,
+          "crc32": "f474623e"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/maindoc/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/maindoc/UBL-CreditNote-2.1.xsd",
+          "bytes": 58647,
+          "crc32": "40cc1913"
+        },
+        {
+          "path": "UBL2.1 eRačun/XsdUbl/maindoc/UBL-Invoice-2.1.xsd",
+          "bytes": 61179,
+          "crc32": "a99e5664"
+        }
+      ]
+    }
+  ]
+}
