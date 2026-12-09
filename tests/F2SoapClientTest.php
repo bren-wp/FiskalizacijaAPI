@@ -30,6 +30,31 @@ final class F2SoapClientTest extends TestCase
         self::assertSame('123e4567-e89b-12d3-a456-426614174000',$result['serverRequestId']);
     }
 
+    public function testRepeatedAuthenticatedResponseRejectedAcrossClients(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $ns='http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje';
+        $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Zagreb')))->format('Y-m-d\TH:i:s').'.0000';
+        $xml='<f:EvidentirajNaplatuOdgovor xmlns:f="'.$ns.'" f:id="server-response"><f:datumVrijemeSlanja>'.$now.'</f:datumVrijemeSlanja><f:Odgovor><f:idZahtjeva>123e4567-e89b-12d3-a456-426614174000</f:idZahtjeva><f:prihvacenZahtjev>true</f:prihvacenZahtjev></f:Odgovor></f:EvidentirajNaplatuOdgovor>';
+        $soap=F2XadesSigner::sign($xml,$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-replay-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            $ctx=['namespace'=>$ns,'response'=>'EvidentirajNaplatuOdgovor','localId'=>'local-1'];
+            $first=new F2SoapClient(new FiscalResponsePolicy([$cert]),'EDUC',false,new \Brendigo\Fiskalizacija\F2ReplayJournal($path));
+            self::assertTrue($first->authenticateResponse($soap,$ctx)['accepted']);
+            $second=new F2SoapClient(new FiscalResponsePolicy([$cert]),'EDUC',false,new \Brendigo\Fiskalizacija\F2ReplayJournal($path));
+            $ctx['localId']='local-2';
+            $this->expectException(RuntimeException::class);
+            $second->authenticateResponse($soap,$ctx);
+        } finally {
+            foreach (glob($path.'/*')?:[] as $entry) {
+                rmdir($entry);
+            }
+            rmdir($path);
+        }
+    }
+
     public function testProductionRequiresExplicitOptIn(): void
     {
         [, $cert] = $this->credentials();

@@ -48,3 +48,7 @@ Odgovor za evidentiranje sadrži localId (lokalna oznaka), serverRequestId (CIS 
 - Opoziv certifikata, stvarni EDUC prihvat svih pet operacija i F1 prihvat svih operacija.
 - Cjelovito UBL mapiranje, ulazni i izlazni računi, posebne porezne kategorije, isporuke bez eRačuna, AMS/MPS.
 - Potpuna sigurnosna i produkcijska verifikacija; lokalni testovi nisu zamjena za prihvat Porezne uprave.
+
+## Trajne oznake pokušaja i odgovora
+
+Za sendPrepared() obvezan je F2ReplayJournal, četvrti argument konstruktora F2SoapClient. Operator stvara privatan lokalni trajni direktorij (0700), izvan web root-a; isti direktorij moraju koristiti svi procesi istog integratora. Atomska rezervacija direktorija po SHA-256 identifikatoru blokira ponovljeno slanje lokalnog ID-a i već viđene autentificirane odgovore/CIS UUID. Oznake ostaju i nakon prekida ili pada procesa. Ne brišu se automatski. Lokalni prozor svježine odgovora je ±5 minuta po Europe/Zagreb vremenu; prijelaz ljetnog vremena može izazvati sigurno odbijanje. Ne radi se o trajnom dnevniku sadržaja, fsync jamstvu nakon nestanka napajanja, distribuiranom zaključavanju ni dokazu kriptografske korelacije s lokalnim ID-em. Pozivatelj i dalje mora trajno pohraniti SOAP i razriješiti nepoznati ishod. authenticateResponse() bez dnevnika ostaje samo offline provjera, ne zaštita od ponavljanja. Mrežno slanje bez dnevnika je blokirano.

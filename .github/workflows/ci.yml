@@ -51,4 +51,5 @@ jobs:
       - run: vendor/bin/phpunit tests/F2SoapClientTest.php
       - run: vendor/bin/phpunit tests/F2ReportingBuilderTest.php
       - run: vendor/bin/phpunit tests/UblFiscalizationMapperTest.php
+      - run: vendor/bin/phpunit tests/F2ReplayJournalTest.php
       - run: composer audit
