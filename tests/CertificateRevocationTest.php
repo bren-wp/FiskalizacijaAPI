@@ -165,6 +165,43 @@ final class CertificateRevocationTest extends TestCase
         $policy->assertValid(file_get_contents($this->dir.'/valid.pem'));
     }
 
+    public function testCrlStoreRejectsNonRegularLockPath(): void
+    {
+        $store=$this->store();
+        $path=$this->dir.'/store/.lock';
+        mkdir($path,0700);
+        try {
+            $store->currentMetadata();
+            self::fail('Direktorij se ne smije koristiti kao CRL lock.');
+        } catch (RuntimeException $e) {
+            self::assertSame('Neispravan CRL lock.',$e->getMessage());
+        } finally {
+            rmdir($path);
+        }
+        self::assertNull($store->currentMetadata());
+    }
+
+    public function testLocalAndExternalMonotonicRulesRejectConflictingMetadata(): void
+    {
+        $old=['number'=>'f','from'=>100,'until'=>200,'sha256'=>str_repeat('a',64)];
+        $new=['number'=>'10','from'=>101,'until'=>201,'sha256'=>str_repeat('b',64)];
+        \Brendigo\Fiskalizacija\PkiAnchorProtocol::assertAdvance($old,$old);
+        \Brendigo\Fiskalizacija\PkiAnchorProtocol::assertAdvance($old,$new);
+        foreach ([
+            [$new,$old],
+            [$old,array_replace($old,['until'=>201])],
+            [$old,array_replace($new,['from'=>99])],
+            [$old,array_replace($old,['sha256'=>str_repeat('c',64)])],
+        ] as [$previous,$candidate]) {
+            try {
+                \Brendigo\Fiskalizacija\PkiAnchorProtocol::assertAdvance($previous,$candidate);
+                self::fail('Konflikt ili rollback PKI zapisa mora biti odbijen.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('rollback ili konflikt',$e->getMessage());
+            }
+        }
+    }
+
     public function testCrlStoreRejectsExpiredAndTamperedSnapshots(): void
     {
         $store=$this->store();
