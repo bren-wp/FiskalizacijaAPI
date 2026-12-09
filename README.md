@@ -40,3 +40,24 @@ docs/                Dokumentacija i brending
 Ne pohranjujte privatne ključeve, certifikate ni lozinke u Git. Za integracijske testove koristite isključivo EDUC/DEMO certifikat i testne podatke. Produkcijska sukladnost nije potvrđena. Aktualne službene sheme i cjelovita F2.0 implementacija preduvjeti su stabilnog izdanja.
 
 [Regulatorna matrica i službeni izvori](docs/usklađenost.md) · [Autorska prava](NOTICE.md) · [Licenca](LICENSE)
+
+
+### Obvezna autentifikacija odgovora (F1.0)
+
+Za fiskalne zahtjeve preko `Fiskalizacija::sendSoap()` i `signAndSend()` potrebno je konfigurirati neovisno pribavljene **CIS aplikacijske certifikate za potpis odgovora**, zasebno za EDUC i PROD. TLS poslužiteljski certifikat i klijentski PKCS#12 nisu zamjena za njih.
+
+```php
+$api = new \Nticaric\Fiskalizacija\Fiskalizacija(
+    $clientCertificatePath,
+    $clientCertificatePassword,
+    'TLS',
+    true, // EDUC
+    [$trustedCisCertificatePem]
+);
+```
+
+Prilikom rotacije certifikata metoda `setTrustedCisCertificates([$currentPem, $nextPem])` prihvaća do četiri neovisno provjerena certifikata i koristi samo trenutno vremenski valjane. Neuspjela konfiguracija ne zamjenjuje prethodnu. Nakon rotacije uklonite povučene certifikate. Certifikate ne preuzimajte iz same SOAP poruke. Automatski dohvat, provjera opoziva i službena EDUC interoperabilnost još nisu potvrđeni.
+
+Zahtjevi bez valjane konfiguracije i UUID-a odbijaju se prije slanja; odgovor s neispravnim potpisom ili drugim UUID-om odbija se prije povrata pozivatelju. Echo je samo provjera dostupnosti i podudarnosti teksta preko TLS-a. Izravna uporaba niskorazinskog `SoapClient`, `ResponseParser` i naslijeđenog `parseResponse()` nije potvrda autentifikacije. Navedena stroga politika trenutno je razvojni profil F1.0, ne potvrda potpune sukladnosti.
+
+Službeni izvori: [tehnički podaci F1.0](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/tehnicki-podaci/o/tehnicki-podaci), [obavijest o aplikacijskom certifikatu](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/gotovinski-racuni-novosti/o/obavijest-obveznicima-fiskalizacije-istek-aplikacijskog-certifikata).
