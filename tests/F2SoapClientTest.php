@@ -84,6 +84,27 @@ final class F2SoapClientTest extends TestCase
         $client->sendPrepared($soap,$cert);
     }
 
+    public function testMissingRevocationPolicyFailsBeforeJournalReservation(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $soap=\Brendigo\Fiskalizacija\F2ReportingBuilder::authorizations(null,'auth-1',$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-revocation-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            $journal=new \Brendigo\Fiskalizacija\F2ReplayJournal($path,random_bytes(32));
+            $client=new F2SoapClient(new FiscalResponsePolicy([$cert]),'EDUC',false,$journal);
+            try {
+                $client->sendPrepared($soap,$cert);
+                self::fail('Mrežno slanje mora biti blokirano.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('provjere opoziva CIS',$e->getMessage());
+            }
+            self::assertSame(['state'=>'not-found'],$journal->recover('EDUC','auth-1'));
+        } finally {
+            rmdir($path);
+        }
+    }
+
     public function testProductionRequiresExplicitOptIn(): void
     {
         [, $cert] = $this->credentials();

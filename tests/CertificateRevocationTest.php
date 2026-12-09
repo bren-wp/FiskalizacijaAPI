@@ -64,4 +64,16 @@ final class CertificateRevocationTest extends TestCase
         $revoked=file_get_contents($this->dir.'/revoked.pem');
         self::assertSame([$valid],(new FiscalResponsePolicy([$valid,$revoked],$this->policy()))->activeCertificates());
     }
+    public function testModifiedCrlSignatureRejected(): void
+    {
+        $pem=file_get_contents($this->dir.'/current.crl.pem');
+        $der=base64_decode(preg_replace('/-----BEGIN X509 CRL-----|-----END X509 CRL-----|\s+/','',$pem),true);
+        self::assertIsString($der);
+        $last=strlen($der)-1;
+        $der[$last]=chr(ord($der[$last])^1);
+        $modified="-----BEGIN X509 CRL-----\n".chunk_split(base64_encode($der),64,"\n")."-----END X509 CRL-----\n";
+        $policy=new CertificateRevocationPolicy('/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'),$modified);
+        $this->expectException(RuntimeException::class);
+        $policy->assertValid(file_get_contents($this->dir.'/valid.pem'));
+    }
 }
