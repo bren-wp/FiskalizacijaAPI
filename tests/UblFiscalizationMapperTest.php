@@ -42,4 +42,17 @@ final class UblFiscalizationMapperTest extends TestCase
             self::assertSame('01.11.11',$xp->evaluate('string((//f:identifikatorKlasifikacije)[1])'));
         }
     }
+    public function testInconsistentMonetaryTotalsRejected(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($this->data());
+        $ubl=str_replace('>8.29</cbc:PayableAmount>','>8.30</cbc:PayableAmount>',$ubl);
+        self::assertStringContainsString('>8.30</cbc:PayableAmount>',$ubl);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        $this->expectException(RuntimeException::class);
+        (new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator))->prepare([$ubl],'I','mapping-invalid',false,$key,$pem);
+    }
 }

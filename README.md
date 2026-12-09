@@ -116,5 +116,6 @@ Ovo je izvršavanje dostavljenog hrvatskog Schematrona, ne potvrda svih EN16931 
 
 - [UBL generator i ograničeni porezni profil](docs/ubl-api.md)
 - [F2 XAdES, SOAP i eIzvještavanje API](docs/f2-xades-api.md)
+- [Mapiranje UBL-a u ulazne i izlazne F2 zahtjeve](docs/ubl-fiscalization-api.md)
 
-Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Pozivajuća aplikacija odgovorna je za trajni dnevnik slanja i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. AMS/MPS i cjelovito mapiranje UBL-a u fiskalizacijske podatke još nisu implementirani.
+Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Mrežno slanje zahtijeva privatni trajni direktorij za `F2ReplayJournal`, koji rezervira identifikatore zahtjeva i odgovora. Pozivajuća aplikacija i dalje odgovorna je za trajnu pohranu sadržaja slanja i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. `UblFiscalizationMapper` priprema ulazne i izlazne fiskalizacijske poruke za ograničeni domaći EUR profil. Ostali porezni profili, AMS/MPS i stvarni EDUC prihvat ostaju nezavršeni.

@@ -4,7 +4,7 @@
  
 ## F2 SOAP transport
 
-`F2SoapClient::prepare()` potpisuje i validira svih pet vrsta XML zahtjeva bez slanja. Pozivatelj mora pohraniti točne bajtove i vlastiti ID prije `sendPrepared()`. Konstruktor koristi EDUC po zadanim postavkama; PROD zahtijeva izričito omogućavanje. TLS, fiksne službene adrese, ograničenje odgovora i provjera XAdES potpisa obvezni su. `idZahtjeva` dodjeljuje CIS pa se ne uspoređuje s lokalnim ID-jem; vezanje je na sinkroni HTTP poziv i očekivanu vrstu odgovora, bez dokaza zaštite od ponovljenog valjanog odgovora. Transport ne ponavlja zahtjev automatski. Stvarna EDUC/PROD interoperabilnost i revokacija nisu potvrđene; ne koristiti u produkciji prije verifikacije. API ne gradi automatski poslovne XML podatke iz UBL-a.
+`F2SoapClient::prepare()` potpisuje i validira svih pet vrsta XML zahtjeva bez slanja. Pozivatelj mora pohraniti točne bajtove i vlastiti ID prije `sendPrepared()`. Konstruktor koristi EDUC po zadanim postavkama; PROD zahtijeva izričito omogućavanje. TLS, fiksne službene adrese, ograničenje odgovora i provjera XAdES potpisa obvezni su. `idZahtjeva` dodjeljuje CIS pa se ne uspoređuje s lokalnim ID-jem; vezanje je na sinkroni HTTP poziv i očekivanu vrstu odgovora, uz lokalni trajni dnevnik već viđenih identifikatora i provjeru svježine. Prvi viđeni odgovor unutar prozora nije kriptografski vezan uz lokalni ID. Transport ne ponavlja zahtjev automatski. Stvarna EDUC/PROD interoperabilnost i revokacija nisu potvrđene; ne koristiti u produkciji prije verifikacije. Za ograničeni domaći EUR profil dostupno je [UBL mapiranje](ubl-fiscalization-api.md).
 
 ## Strukturirano eIzvještavanje
 
@@ -16,6 +16,7 @@
 use Brendigo\Fiskalizacija\F2ReportingBuilder;
 use Brendigo\Fiskalizacija\F2SoapClient;
 use Brendigo\Fiskalizacija\FiscalResponsePolicy;
+use Brendigo\Fiskalizacija\F2ReplayJournal;
 
 $soap = F2ReportingBuilder::payments(
     [[
@@ -34,13 +35,14 @@ $soap = F2ReportingBuilder::payments(
 
 // Pohranite točan SOAP i lokalni identifikator u trajni dnevnik.
 // Tek nakon toga i uz ovlašteni DEMO certifikat:
-// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem]), 'EDUC');
+// $journal = new F2ReplayJournal($privatePersistentDirectory);
+// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem]), 'EDUC', false, $journal);
 // $result = $client->sendPrepared($soap, $clientCertificatePem);
 ```
 
 Ključevi i certifikati su konfiguracija integratora; ne preuzimaju se iz nepouzdanih zahtjeva. Ne zapisujte privatne ključeve ni lozinke u dnevnik. Dnevnik fiskalnih poruka mora biti zaštićen jer može sadržavati osobne i poslovne podatke. HTTP pogreška ili prekid veze ne dokazuju da CIS nije obradio zahtjev.
 
-Odgovor za evidentiranje sadrži localId (lokalna oznaka), serverRequestId (CIS UUID), accepted (autentificiran poslovni status), errorCode i responseXml. Za ovlaštenja vraća authorizedOibs umjesto statusa evidentiranja. Kriptografska provjera ne potvrđuje neovisno da je odgovor svjež niti da odgovara konkretnom lokalnom identifikatoru. Primjena u produkciji zahtijeva potvrdu tog protokolskog ograničenja i sigurnu politiku ponovljenih odgovora.
+Odgovor za evidentiranje sadrži localId (lokalna oznaka), serverRequestId (CIS UUID), accepted (autentificiran poslovni status), errorCode i responseXml. Za ovlaštenja vraća authorizedOibs umjesto statusa evidentiranja. Kriptografska provjera sama ne potvrđuje da je odgovor svjež niti da odgovara konkretnom lokalnom identifikatoru; mrežni klijent dodatno provjerava lokalni vremenski prozor i dnevnik. Primjena u produkciji zahtijeva potvrdu tog protokolskog ograničenja i sigurnu politiku ponovljenih odgovora.
 
 ### Preostali uvjeti stabilnog izdanja
 

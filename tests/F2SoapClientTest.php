@@ -55,6 +55,35 @@ final class F2SoapClientTest extends TestCase
         }
     }
 
+    public function testStaleSignedResponseRejectedBeforeJournalClaim(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $ns='http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje';
+        $old=(new DateTimeImmutable('now',new DateTimeZone('Europe/Zagreb')))->modify('-30 minutes')->format('Y-m-d\TH:i:s').'.0000';
+        $xml='<f:EvidentirajNaplatuOdgovor xmlns:f="'.$ns.'" f:id="old-response"><f:datumVrijemeSlanja>'.$old.'</f:datumVrijemeSlanja><f:Odgovor><f:idZahtjeva>123e4567-e89b-12d3-a456-426614174000</f:idZahtjeva><f:prihvacenZahtjev>true</f:prihvacenZahtjev></f:Odgovor></f:EvidentirajNaplatuOdgovor>';
+        $soap=F2XadesSigner::sign($xml,$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-replay-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            $client=new F2SoapClient(new FiscalResponsePolicy([$cert]),'EDUC',false,new \Brendigo\Fiskalizacija\F2ReplayJournal($path));
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('vremenskog prozora');
+            $client->authenticateResponse($soap,['namespace'=>$ns,'response'=>'EvidentirajNaplatuOdgovor','localId'=>'local-1']);
+        } finally {
+            rmdir($path);
+        }
+    }
+
+    public function testTransportWithoutJournalFailsBeforeNetwork(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $soap=\Brendigo\Fiskalizacija\F2ReportingBuilder::authorizations(null,'auth-1',$key,$cert);
+        $client=new F2SoapClient(new FiscalResponsePolicy([$cert]));
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('trajni F2 dnevnik');
+        $client->sendPrepared($soap,$cert);
+    }
+
     public function testProductionRequiresExplicitOptIn(): void
     {
         [, $cert] = $this->credentials();
