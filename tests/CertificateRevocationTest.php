@@ -429,6 +429,64 @@ final class CertificateRevocationTest extends TestCase
         $store->currentPem();
     }
 
+    public function testAuthorityAuthenticatesPersistedFloorAndRejectsTampering(): void
+    {
+        $remote=$this->dir.'/authority';
+        mkdir($remote,0700);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        self::assertTrue(openssl_pkey_export($key,$pem));
+        $meta=$this->store()->accept(file_get_contents($this->dir.'/current.crl.der'));
+        $authority=new \Brendigo\Fiskalizacija\PkiAnchorAuthority($remote,'test-issuer',$pem);
+        $authority->initialize($meta);
+        $path=$remote.'/floor.json';
+        $original=file_get_contents($path);
+        $request=base64_encode(\Brendigo\Fiskalizacija\PkiAnchorProtocol::json([
+            'version'=>1,'stream'=>'test-issuer','nonce'=>str_repeat('a',64),'action'=>'read','metadata'=>null]));
+        $reopened=new \Brendigo\Fiskalizacija\PkiAnchorAuthority($remote,'test-issuer',$pem);
+        self::assertNotSame('',$reopened->respond($request));
+        $envelope=json_decode($original,true,8,JSON_THROW_ON_ERROR);
+        $body=json_decode(base64_decode($envelope['body'],true),true,8,JSON_THROW_ON_ERROR);
+        $body['metadata']['number']='0';
+        $envelope['body']=base64_encode(json_encode($body,JSON_THROW_ON_ERROR));
+        file_put_contents($path,json_encode($envelope,JSON_THROW_ON_ERROR));
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Potpis trajne PKI granice nije potvrđen.');
+        $reopened->respond($request);
+    }
+
+    public function testLegacyAuthorityMigrationRequiresIndependentExactMetadata(): void
+    {
+        $remote=$this->dir.'/authority';
+        mkdir($remote,0700);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        self::assertTrue(openssl_pkey_export($key,$pem));
+        $meta=$this->store()->accept(file_get_contents($this->dir.'/current.crl.der'));
+        $path=$remote.'/floor.json';
+        $legacy=\Brendigo\Fiskalizacija\PkiAnchorProtocol::json(['stream'=>'test-issuer','metadata'=>$meta]);
+        file_put_contents($path,$legacy);
+        chmod($path,0600);
+        $authority=new \Brendigo\Fiskalizacija\PkiAnchorAuthority($remote,'test-issuer',$pem);
+        $request=base64_encode(\Brendigo\Fiskalizacija\PkiAnchorProtocol::json([
+            'version'=>1,'stream'=>'test-issuer','nonce'=>str_repeat('a',64),'action'=>'read','metadata'=>null]));
+        foreach ([
+            static fn()=>$authority->respond($request),
+            static fn()=>$authority->migrateLegacy(array_replace($meta,['sha256'=>str_repeat('0',64)])),
+        ] as $operation) {
+            try {
+                $operation();
+                self::fail('Nepotvrđeni stari zapis ne smije biti prihvaćen.');
+            } catch (RuntimeException $e) {
+                self::assertSame($legacy,file_get_contents($path));
+            }
+        }
+        $authority->migrateLegacy($meta);
+        $response=json_decode($authority->respond($request),true,8,JSON_THROW_ON_ERROR);
+        $body=json_decode(base64_decode($response['body'],true),true,8,JSON_THROW_ON_ERROR);
+        self::assertSame($meta,$body['metadata']);
+        $this->expectException(RuntimeException::class);
+        $authority->migrateLegacy($meta);
+    }
+
     public function testExternalAuthorityRejectsReplayAndWrongSigner(): void
     {
         $remote=$this->dir.'/authority';

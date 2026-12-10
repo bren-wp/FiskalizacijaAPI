@@ -11,6 +11,8 @@ final class PkiAnchorAuthority
 {
     private string $directory;
     private OpenSSLAsymmetricKey $key;
+    private string $publicKey;
+    private const STATE_DOMAIN="brendigo-pki-floor-v1\0";
 
     public function __construct(string $directory,private string $stream,string $privateKey)
     {
@@ -24,11 +26,13 @@ final class PkiAnchorAuthority
         PkiAnchorProtocol::key($key);
         $this->directory=$path;
         $this->key=$key;
+        $this->publicKey=openssl_pkey_get_details($key)['key'];
     }
 
     private function locked(callable $fn): mixed
     {
         $path=$this->directory.'/.lock';
+        clearstatcache(true,$path);
         if (is_link($path) || (file_exists($path) && !is_file($path))) {
             throw new RuntimeException('Neispravno zaključavanje PKI sidra.');
         }
@@ -47,7 +51,7 @@ final class PkiAnchorAuthority
         }
     }
 
-    private function state(): ?array
+    private function storedEnvelope(): ?array
     {
         $path=$this->directory.'/floor.json';
         clearstatcache(true,$path);
@@ -57,11 +61,38 @@ final class PkiAnchorAuthority
         if (!is_file($path)) { return null; }
         $raw=@file_get_contents($path,false,null,0,8193);
         if ($raw===false) { throw new RuntimeException('PKI sidro nije čitljivo.'); }
-        $value=PkiAnchorProtocol::decode($raw);
-        if (count($value)!==2 || ($value['stream']??null)!==$this->stream) {
-            throw new RuntimeException('PKI sidro pripada drugom izvoru.');
+        return PkiAnchorProtocol::decode($raw);
+    }
+
+    private function state(): ?array
+    {
+        $envelope=$this->storedEnvelope();
+        if ($envelope===null) { return null; }
+        $body=is_string($envelope['body']??null)?base64_decode($envelope['body'],true):false;
+        $signature=is_string($envelope['signature']??null)?base64_decode($envelope['signature'],true):false;
+        if (count($envelope)!==2 || $body===false || $signature===false
+            || openssl_verify(self::STATE_DOMAIN.$body,$signature,$this->publicKey,OPENSSL_ALGO_SHA256)!==1) {
+            throw new RuntimeException('Potpis trajne PKI granice nije potvrđen.');
+        }
+        $value=PkiAnchorProtocol::decode($body);
+        if (count($value)!==3 || ($value['version']??null)!==1 || ($value['stream']??null)!==$this->stream) {
+            throw new RuntimeException('PKI sidro pripada drugom izvoru ili formatu.');
         }
         return PkiAnchorProtocol::metadata($value['metadata']??null);
+    }
+
+    /** Offline only: authenticate an existing unsigned floor against independently trusted metadata. */
+    public function migrateLegacy(array $trustedMetadata): void
+    {
+        $this->locked(function () use ($trustedMetadata): void {
+            $value=$this->storedEnvelope();
+            if ($value===null || count($value)!==2 || ($value['stream']??null)!==$this->stream
+                || !array_key_exists('metadata',$value)
+                || PkiAnchorProtocol::metadata($value['metadata'])!==PkiAnchorProtocol::metadata($trustedMetadata)) {
+                throw new RuntimeException('Stara PKI granica ne odgovara neovisno potvrđenom zapisu.');
+            }
+            $this->publish(PkiAnchorProtocol::metadata($trustedMetadata));
+        });
     }
 
     private function sync(): void
@@ -75,7 +106,11 @@ final class PkiAnchorAuthority
 
     private function publish(array $metadata): void
     {
-        $data=PkiAnchorProtocol::json(['stream'=>$this->stream,'metadata'=>$metadata]);
+        $body=PkiAnchorProtocol::json(['version'=>1,'stream'=>$this->stream,'metadata'=>$metadata]);
+        if (!openssl_sign(self::STATE_DOMAIN.$body,$signature,$this->key,OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException('Potpis trajne PKI granice nije uspio.');
+        }
+        $data=PkiAnchorProtocol::json(['body'=>base64_encode($body),'signature'=>base64_encode($signature)]);
         $temp=$this->directory.'/.pending-'.bin2hex(random_bytes(16));
         $handle=@fopen($temp,'xb');
         if ($handle===false) { throw new RuntimeException('PKI zapis nije dostupan.'); }
