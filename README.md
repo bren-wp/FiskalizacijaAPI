@@ -116,6 +116,22 @@ Ovo je izvršavanje dostavljenog hrvatskog Schematrona, ne potvrda svih EN16931 
 
 - [UBL generator i ograničeni porezni profil](docs/ubl-api.md)
 - [F2 XAdES, SOAP i eIzvještavanje API](docs/f2-xades-api.md)
-- [Mapiranje UBL-a u ulazne i izlazne F2 zahtjeve](docs/ubl-fiscalization-api.md)
+- [Mapiranje UBL-a u ulazne i izlazne F2 zahtjeve i isporuke bez eRačuna](docs/ubl-fiscalization-api.md)
+- [Šifrirani transakcijski F2 dnevnik, offline migracija, rotacija ključa i oporavak](docs/f2-transaction-journal.md)
 
-Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Mrežno slanje zahtijeva privatni trajni direktorij za `F2ReplayJournal`, koji rezervira identifikatore zahtjeva i odgovora. Pozivajuća aplikacija i dalje odgovorna je za trajnu pohranu sadržaja slanja i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. `UblFiscalizationMapper` priprema ulazne i izlazne fiskalizacijske poruke za ograničeni domaći EUR profil. Ostali porezni profili, AMS/MPS i stvarni EDUC prihvat ostaju nezavršeni.
+Za integraciju se koriste `F2SoapClient::prepare()`, `F2SoapClient::sendPrepared()` i `F2ReportingBuilder`. Ne trebaju korisnički račun, web sučelje ili baza podataka unutar biblioteke. Mrežno slanje zahtijeva privatni trajni direktorij i 32-bajtni slučajni ključ za `F2ReplayJournal`, koji rezervira identifikatore zahtjeva i odgovora. Dnevnik trajno pohranjuje AES-256-GCM šifrirani zahtjev, primljeni kandidat i lokalni rezultat. Pozivajuća aplikacija odgovorna je za zaštitu, backup i razrješenje nepoznatog ishoda. Nema automatskog ponavljanja fiskalnih zahtjeva. Ne uključujte PROD prije stvarne EDUC provjere, provjere opoziva i potpune interoperabilnosti potpisa. `UblFiscalizationMapper` priprema ulazne i izlazne fiskalizacijske poruke za ograničeni domaći EUR profil. Ostali porezni profili, AMS/MPS i stvarni EDUC prihvat ostaju nezavršeni.
+
+## AMS/MPS i PKI
+
+- [AMS DNS discovery i MPS kandidati](docs/ams-mps-api.md)
+- [Lokalna CRL provjera opoziva](docs/certificate-revocation-api.md)
+
+Potpisano F1/F2 mrežno slanje zahtijeva aktualnu OCSP/CRL politiku za CIS i klijentske certifikate. Dostupna je lokalna OCSP DER provjera i ograničena SHA-256 autentifikacija MPS metapodataka. Dostupan je HTTPS OCSP s nonceom i CRL spremište s monotonom provjerom i atomarnim osvježavanjem na poziv. Periodični scheduler ima CLI ulaz za cron; stvarni mrežni prihvat PKI servisa, EV provjera i stvarna MPS interoperabilnost ostaju otvoreni.
+
+Potpisani mrežni F1/F2 zahtjevi zahtijevaju `LivePkiPolicy` za klijentske i CIS certifikate. Statična CRL politika više nije dovoljna. `PkiRefreshScheduler::tick()` koristi potpisani nextUpdate; poziv se konfigurira u cron/systemd timeru integratora. Offline validacija ostaje dostupna; F1 Echo zahtijeva strogu TLS politiku. Vidi [PKI konfiguraciju](docs/certificate-revocation-api.md).
+
+Opcionalna neovisna CRL kontrolna pohrana i vanjsko monotoničko PKI sidro te obvezna mrežna TLS politika (CRL cijelog lanca, obvezni OCSP stapling) dostupne su u [PKI dokumentaciji](docs/certificate-revocation-api.md). Potpuna interoperabilnost sa službenim serverima, EV i stvarni EDUC prihvat nisu potvrđeni.
+
+Za F1/F2/MPS mrežne pozive obvezno konfigurirajte `TlsRevocationPolicy`, uključujući Echo. Bez nje se mrežni poziv ne izvršava. Stvarni EDUC prihvat nije potvrđen.
+
+Vanjsko PKI sidro zahtijeva zaseban pouzdani host i inicijalizaciju, autorizirani transport te neovisno pohranjen potpisni ključ. Vidi [PKI dokumentaciju](docs/certificate-revocation-api.md). Lokalni testovi nisu potvrda izdvojenog produkcijskog autoriteta.

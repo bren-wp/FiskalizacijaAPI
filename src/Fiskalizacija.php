@@ -19,6 +19,13 @@ class Fiskalizacija
     private $url = "https://cis.porezna-uprava.hr:8449/FiskalizacijaService";
     private $privateKeyResource;
     private ?FiscalResponsePolicy $responsePolicy = null;
+    private ?LivePkiPolicy $clientPki = null;
+    private ?TlsRevocationPolicy $tlsPolicy = null;
+
+    public function setTlsRevocationPolicy(TlsRevocationPolicy $policy): void
+    {
+        $this->tlsPolicy = $policy;
+    }
 
     public function __construct($path, $pass, $security = 'SSL', $demo = false, array $trustedCisCertificates = [])
     {
@@ -82,11 +89,16 @@ class Fiskalizacija
      * Certifikati za XML potpis odgovora, ne TLS certifikati.
      * Operator mora odabrati certifikate odgovarajućeg EDUC/PROD okruženja.
      */
-    public function setTrustedCisCertificates(array $certificates): void
+    public function setTrustedCisCertificates(array $certificates, ?LivePkiPolicy $livePki = null): void
     {
-        $policy = new FiscalResponsePolicy($certificates);
+        $policy = new FiscalResponsePolicy($certificates, null, $livePki);
         $policy->activeCertificates();
         $this->responsePolicy = $policy;
+    }
+
+    public function setClientPkiPolicy(LivePkiPolicy $policy): void
+    {
+        $this->clientPki = $policy;
     }
 
     protected function createSoapClient(): SoapClient
@@ -105,6 +117,12 @@ class Fiskalizacija
         }
         $client = $this->createSoapClient();
         $client->setResponsePolicy($this->responsePolicy);
+        if ($this->clientPki !== null) {
+            $client->setClientPki($this->clientPki, $this->certificate['cert']);
+        }
+        if ($this->tlsPolicy !== null) {
+            $client->setTlsRevocationPolicy($this->tlsPolicy);
+        }
         $response = $client->send($payload);
         if (array_key_exists('echo', $context)) {
             FiscalResponsePolicy::authenticateEcho($response, $context['echo']);

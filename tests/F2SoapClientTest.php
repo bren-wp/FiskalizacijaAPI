@@ -84,6 +84,27 @@ final class F2SoapClientTest extends TestCase
         $client->sendPrepared($soap,$cert);
     }
 
+    public function testMissingRevocationPolicyFailsBeforeJournalReservation(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $soap=\Brendigo\Fiskalizacija\F2ReportingBuilder::authorizations(null,'auth-1',$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-revocation-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            $journal=new \Brendigo\Fiskalizacija\F2ReplayJournal($path,random_bytes(32));
+            $client=new F2SoapClient(new FiscalResponsePolicy([$cert]),'EDUC',false,$journal);
+            try {
+                $client->sendPrepared($soap,$cert);
+                self::fail('Mrežno slanje mora biti blokirano.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('provjere opoziva CIS',$e->getMessage());
+            }
+            self::assertSame(['state'=>'not-found'],$journal->recover('EDUC','auth-1'));
+        } finally {
+            rmdir($path);
+        }
+    }
+
     public function testProductionRequiresExplicitOptIn(): void
     {
         [, $cert] = $this->credentials();
@@ -95,5 +116,50 @@ final class F2SoapClientTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
         F2SoapClient::requestContext('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><Unknown xmlns="urn:unknown"/></s:Body></s:Envelope>');
+    }
+    public function testStaticCrlDoesNotEnableF2Transport(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $soap=\Brendigo\Fiskalizacija\F2ReportingBuilder::authorizations(null,'auth-1',$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-static-crl-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            // Syntax-valid PEM configuration only; the gate must reject before PKI or network execution.
+            $dummy="-----BEGIN X509 CRL-----\nAA==\n-----END X509 CRL-----\n";
+            $static=new \Brendigo\Fiskalizacija\CertificateRevocationPolicy('/usr/bin/openssl',$cert,$dummy);
+            $journal=new \Brendigo\Fiskalizacija\F2ReplayJournal($path,random_bytes(32));
+            $client=new F2SoapClient(new FiscalResponsePolicy([$cert],$static),'EDUC',false,$journal,$static);
+            try {
+                $client->sendPrepared($soap,$cert);
+                self::fail('Statična CRL politika nije dovoljna.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('OCSP/CRL',$e->getMessage());
+            }
+            self::assertSame(['state'=>'not-found'],$journal->recover('EDUC','auth-1'));
+        } finally {
+            rmdir($path);
+        }
+    }
+    public function testMissingTlsPolicyBlocksBeforePkiAndJournal(): void
+    {
+        [$key,$cert]=$this->credentials();
+        $soap=\Brendigo\Fiskalizacija\F2ReportingBuilder::authorizations(null,'tls-gate',$key,$cert);
+        $path=sys_get_temp_dir().'/brendigo-tls-gate-'.bin2hex(random_bytes(16));
+        mkdir($path,0700);
+        try {
+            // Valid object shape, but no network or disk read is permitted before the TLS gate.
+            $live=(new ReflectionClass(\Brendigo\Fiskalizacija\LivePkiPolicy::class))->newInstanceWithoutConstructor();
+            $journal=new \Brendigo\Fiskalizacija\F2ReplayJournal($path,random_bytes(32));
+            $client=new F2SoapClient(new FiscalResponsePolicy([$cert],null,$live),'EDUC',false,$journal,null,$live);
+            try {
+                $client->sendPrepared($soap,$cert);
+                self::fail('TLS politika mora biti obvezna.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('TLS politika opoziva',$e->getMessage());
+            }
+            self::assertSame(['state'=>'not-found'],$journal->recover('EDUC','tls-gate'));
+        } finally {
+            rmdir($path);
+        }
     }
 }

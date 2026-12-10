@@ -1,0 +1,30 @@
+# Produkcijske blokade i sigurnosna verifikacija
+
+Ovaj zapis dokumentira ograničenu reviziju sigurnosnih granica AMS, PKI i transakcijskog dnevnika, ne potpuni audit.
+
+| Područje | Nalaz / kriterij prihvata |
+|---|---|
+| AMS | DNS NAPTR daje kandidata; sistemski resolver nije dokaz DNSSEC-a. Zabraniti automatsko usmjeravanje računa prije autentifikacije MPS-a i odredišta. |
+| MPS | Potreban zaseban verifikator službenog profila, validacija identiteta sudionika i dokumenta, politika TLS/EV, zaštita od SSRF-a i provjera stvarne interoperabilnosti. |
+| PKI | Lokalna provjera CRL lanca obvezna u F2 mrežnom transportu. Preostaju automatsko osvježavanje, anti-rollback CRL, OCSP, stvarni CIS i klijentski lanci, F1 obvezna provjera. |
+| Dnevnik | AES-GCM i fsync, offline rotacija; zadržati sve radnike zaustavljene pri migraciji. Brisanje ili vraćanje cijelog dnevnika ne detektira se pouzdano. |
+| XAdES | Ograničeni RSA profil; potrebna neovisna ETSI interoperabilnost i provjera stvarnog CIS odgovora. |
+| PDV | Ograničeni domaći EUR/S profil; ostali porezni profili nisu potvrđeni. |
+
+## Fizički power-loss prihvat
+
+Na zasebnom testnom računalu i isključivo sa sintetičkim podacima, dokumentirati datotečni sustav, uređaj, cache/barijere i verziju PHP-a. Prekinuti fizičko napajanje nakon rezervacije, zapisa zahtjeva, odgovora, prije i poslije objave rezultata, te tijekom migracije i nakon objave dovršetka. Nakon ponovnog pokretanja provjeriti byte-identičan oporavak svih potvrđenih zapisa, očuvanje rezervacija, fail-closed oštećenja, nepoznati ishod za nepotvrđene faze i zabranu automatskog ponavljanja. Ponoviti za svaku podržanu konfiguraciju; pohraniti stvarne dokaze i rezultate. Testovi prisilnog prekida procesa i rekonstruirane nedovršene migracije nisu fizički power-loss testovi. Ovaj protokol nije izvršen u ovom ciklusu.
+
+Stabilno izdanje zahtijeva još stvarni ovlašteni EDUC prihvat, punu poreznu pokrivenost, sveobuhvatni sigurnosni/backdoor/dead-code/semantic-clone audit i uspješan CI na točnom release commitu.
+
+## Dodatna PKI verifikacija
+
+OCSP HTTPS transport s nonceom i CRL refresh/anti-rollback spremište dostupni su kao eksplicitne metode. Ne predstavljaju potvrđen automatski produkcijski ciklus; integrator mora konfigurirati službene HTTPS izvore i periodično osvježavanje. MPS mrežni klijent zahtijeva neovisnu AS4 CRL politiku. EV TLS, potpuna AS4 interoperabilnost, potpuni audit, stvarni EDUC i fizički power-loss prihvat ostaju blokade.
+
+## Obvezna online PKI politika
+
+F1/F2 potpisano mrežno slanje sada zahtijeva aktualni CRL lanac i OCSP s nonceom za konfigurirane aplikacijske certifikate. F1 Echo ostaje TLS dijagnostika. CLI scheduler izvršava periodični prolaz iz vanjskog cron timera; ne šalje račune. Stvarni službeni PKI responderi, TLS peer revokacija, OCSP posrednika, EV/AS4 interoperabilnost, fizički power-loss i stvarni EDUC još nisu verificirani. Ograničenja vremena odziva i dostupnosti respondera mogu blokirati legitimne zahtjeve; ne koristiti PROD prije potvrde interoperabilnosti. Zaštita od vraćanja cijelog CRL spremišta nije dovršena.
+
+Neovisna kontrolna CRL pohrana detektira rollback cachea, uz zaseban backup lifecycle. Istodobni rollback oba direktorija detektira se samo uz konfigurirano neovisno vanjsko sidro. Obvezna stroga TLS politika provjerava CRL cijelog lanca i stapled OCSP u handshaku za F1/F2/MPS. Službeni serveri i EV svojstvo nisu verificirani, stoga se ne označava potpun TLS/AS4 prihvat.
+
+Vanjski monotonički PKI protokol i referentni CLI autoritet dostupni su; lokalni procesni testovi ne zamjenjuju izdvojeni produkcijski host. F1/F2/MPS sada zahtijevaju TLS opoziv tijekom handshaka. EV TLS, potpuna AS4 razmjena, porezni/UBL profili, eReporting, ETSI, stvarni EDUC, fizički power-loss i potpuni audit ostaju blokade. Službeni responderi bez staplinga bit će blokirani; nije dokazana njihova kompatibilnost. Ne objavljivati stabilno izdanje prije verifikacije.

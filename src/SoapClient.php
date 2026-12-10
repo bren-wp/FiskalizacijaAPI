@@ -7,6 +7,20 @@ class SoapClient
     protected $url;
     protected $security;
     private ?FiscalResponsePolicy $responsePolicy = null;
+    private ?LivePkiPolicy $clientPki = null;
+    private ?string $clientCertificate = null;
+    private ?TlsRevocationPolicy $tlsPolicy = null;
+
+    public function setTlsRevocationPolicy(TlsRevocationPolicy $policy): void
+    {
+        $this->tlsPolicy = $policy;
+    }
+
+    public function setClientPki(LivePkiPolicy $policy, string $certificate): void
+    {
+        $this->clientPki = $policy;
+        $this->clientCertificate = $certificate;
+    }
 
     public function setResponsePolicy(?FiscalResponsePolicy $policy): void
     {
@@ -34,12 +48,40 @@ class SoapClient
             if ($this->responsePolicy === null) {
                 throw new \RuntimeException('Nedostaje pouzdana konfiguracija CIS certifikata.');
             }
+            $this->responsePolicy->requireLiveRevocation();
+            if ($this->clientPki === null || $this->clientCertificate === null) {
+                throw new \RuntimeException('Za F1 slanje obvezna je klijentska OCSP/CRL politika.');
+            }
+            F1ContractValidator::validateSoap($payload);
+            $doc = new \DOMDocument();
+            if (!$doc->loadXML($payload, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) || $doc->doctype !== null) {
+                throw new \RuntimeException('Neispravan F1 potpisani zahtjev.');
+            }
+            $xp = new \DOMXPath($doc);
+            $xp->registerNamespace('s', 'http://schemas.xmlsoap.org/soap/envelope/');
+            $xp->registerNamespace('ds', 'http://www.w3.org/2000/09/xmldsig#');
+            $root = $xp->query('/s:Envelope/s:Body/*')->item(0);
+            ResponseSignatureVerifier::verify($root, $this->clientCertificate);
+            $embedded = $xp->query('./ds:Signature/ds:KeyInfo/ds:X509Data/ds:X509Certificate', $root);
+            if ($embedded->length !== 1 || !openssl_x509_export($this->clientCertificate, $pem)
+                || preg_replace('/\s+/', '', $embedded->item(0)->textContent)
+                    !== preg_replace('/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s+/', '', $pem)) {
+                throw new \RuntimeException('F1 potpis ne sadrži konfigurirani klijentski certifikat.');
+            }
+            if ($this->tlsPolicy === null) {
+                throw new \RuntimeException('Za F1 slanje obvezna je TLS politika opoziva.');
+            }
+            $this->clientPki->assertValid($this->clientCertificate);
             $this->responsePolicy->activeCertificates();
         }
         if (!in_array($this->security, ['SSL', 'TLS'], true)) {
             throw new \InvalidArgumentException('Sigurnosni način mora biti SSL ili TLS.');
         }
         F1ContractValidator::validateSoap($payload);
+        if ($this->tlsPolicy === null) {
+            throw new \RuntimeException('Za F1 mrežni transport obvezna je TLS politika opoziva.');
+        }
+        $tls = $this->tlsPolicy->prepare();
         $ch = curl_init();
         if ($ch === false) {
             throw new \RuntimeException('Nije moguće inicijalizirati SOAP transport.');
@@ -67,6 +109,7 @@ class SoapClient
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROXY => '',
             CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8', 'SOAPAction: "'.$context['soapAction'].'"']
         ];
 
@@ -74,6 +117,7 @@ class SoapClient
             if (!curl_setopt_array($ch, $options)) {
                 throw new \RuntimeException('Nije moguće konfigurirati SOAP transport.');
             }
+            $tls->apply($ch);
             $result = curl_exec($ch);
             $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             if ($tooLarge) {
@@ -88,6 +132,7 @@ class SoapClient
             return $this->parseResponse($response, $code, $payload);
         } finally {
             curl_close($ch);
+            $tls->close();
         }
     }
 

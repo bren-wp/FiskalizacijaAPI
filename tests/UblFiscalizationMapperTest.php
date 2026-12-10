@@ -55,4 +55,28 @@ final class UblFiscalizationMapperTest extends TestCase
         $this->expectException(RuntimeException::class);
         (new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator))->prepare([$ubl],'I','mapping-invalid',false,$key,$pem);
     }
+    public function testUnissuedSupplyUsesOfficialReportingContract(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $builder=new UblDocumentBuilder($validator);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        $soap=$mapper->prepareUnissuedSupply([$builder->buildInvoice($this->data()),$builder->buildCreditNote($this->data())],'supply-1',false,$key,$pem);
+        \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+        $context=\Brendigo\Fiskalizacija\F2SoapClient::requestContext($soap);
+        self::assertSame('EvidentirajIsporukuZaKojuNijeIzdanERacunOdgovor',$context['response']);
+        $doc=new DOMDocument();
+        self::assertTrue($doc->loadXML($soap));
+        $xp=new DOMXPath($doc);
+        $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje');
+        self::assertSame('IR',$xp->evaluate('string(//f:vrstaRacuna)'));
+        self::assertSame(2,$xp->query('//f:Racun')->length);
+        self::assertSame(4,$xp->query('//f:StavkaRacuna')->length);
+        self::assertSame('EUR',$xp->evaluate('string((//f:valutaRacuna)[1])'));
+        self::assertSame('8.29',$xp->evaluate('string((//f:iznosSPdv)[1])'));
+        self::assertSame('TEST-0',$xp->evaluate('string(//f:PrethodniRacun/f:brojDokumenta)'));
+    }
 }

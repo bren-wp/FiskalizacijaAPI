@@ -8,7 +8,7 @@
 
 ## Strukturirano eIzvještavanje
 
-`F2ReportingBuilder::payments($records,$id,$key,$certificate)`, `rejections(...)` i `authorizations($oib,$id,$key,$certificate)` vraćaju potpisane i XSD-validirane SOAP poruke za ručno upravljanje slanjem. Naplata i odbijanje primaju 1–100 zapisa s nazivima polja službene XSD; iznosi su decimalni nizovi s dvije decimale, OIB se provjerava kontrolnom znamenkom. Ne podržava automatsko mapiranje isporuke bez eRačuna ni punu poslovnu provjeru rokova. Za preostale operacije koristi se priprema izvornog XML-a kroz F2SoapClient. U CI-ju se koriste samo lokalno generirani testni certifikati.
+`F2ReportingBuilder::payments($records,$id,$key,$certificate)`, `rejections(...)` i `authorizations($oib,$id,$key,$certificate)` vraćaju potpisane i XSD-validirane SOAP poruke za ručno upravljanje slanjem. Naplata i odbijanje primaju 1–100 zapisa s nazivima polja službene XSD; iznosi su decimalni nizovi s dvije decimale, OIB se provjerava kontrolnom znamenkom. Za ograničeno mapiranje isporuke bez eRačuna koristi se UblFiscalizationMapper::prepareUnissuedSupply(); puna poslovna provjera rokova nije uključena. Za preostale operacije koristi se priprema izvornog XML-a kroz F2SoapClient. U CI-ju se koriste samo lokalno generirani testni certifikati.
 
 ### Primjer pripreme naplate (bez mrežnog slanja)
 
@@ -35,8 +35,8 @@ $soap = F2ReportingBuilder::payments(
 
 // Pohranite točan SOAP i lokalni identifikator u trajni dnevnik.
 // Tek nakon toga i uz ovlašteni DEMO certifikat:
-// $journal = new F2ReplayJournal($privatePersistentDirectory);
-// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem]), 'EDUC', false, $journal);
+// $journal = new F2ReplayJournal($privatePersistentDirectory, $journalKeyBytes);
+// $client = new F2SoapClient(new FiscalResponsePolicy([$trustedEducCisPem], null, $cisLivePki), 'EDUC', false, $journal, null, $clientLivePki, $tlsPolicy);
 // $result = $client->sendPrepared($soap, $clientCertificatePem);
 ```
 
@@ -53,4 +53,10 @@ Odgovor za evidentiranje sadrži localId (lokalna oznaka), serverRequestId (CIS 
 
 ## Trajne oznake pokušaja i odgovora
 
-Za sendPrepared() obvezan je F2ReplayJournal, četvrti argument konstruktora F2SoapClient. Operator stvara privatan lokalni trajni direktorij (0700), izvan web root-a; isti direktorij moraju koristiti svi procesi istog integratora. Atomska rezervacija direktorija po SHA-256 identifikatoru blokira ponovljeno slanje lokalnog ID-a i već viđene autentificirane odgovore/CIS UUID. Oznake ostaju i nakon prekida ili pada procesa. Ne brišu se automatski. Lokalni prozor svježine odgovora je ±5 minuta po Europe/Zagreb vremenu; prijelaz ljetnog vremena može izazvati sigurno odbijanje. Ne radi se o trajnom dnevniku sadržaja, fsync jamstvu nakon nestanka napajanja, distribuiranom zaključavanju ni dokazu kriptografske korelacije s lokalnim ID-em. Pozivatelj i dalje mora trajno pohraniti SOAP i razriješiti nepoznati ishod. authenticateResponse() bez dnevnika ostaje samo offline provjera, ne zaštita od ponavljanja. Mrežno slanje bez dnevnika je blokirano.
+Za sendPrepared() obvezan je F2ReplayJournal, četvrti argument konstruktora F2SoapClient. Operator stvara privatan lokalni trajni direktorij (0700), izvan web root-a, i konfigurira stabilan 32-bajtni slučajni ključ; isti direktorij moraju koristiti svi procesi istog integratora. Atomska rezervacija direktorija po SHA-256 identifikatoru blokira ponovljeno slanje lokalnog ID-a i već viđene autentificirane odgovore/CIS UUID. Oznake ostaju i nakon prekida ili pada procesa. Ne brišu se automatski. Lokalni prozor svježine odgovora je ±5 minuta po Europe/Zagreb vremenu; prijelaz ljetnog vremena može izazvati sigurno odbijanje. Dnevnik sada pohranjuje sadržaj zahtjeva i odgovora s AES-256-GCM autentificiranim šifriranjem, fsync sinkronizacijom i nepromjenjivim zapisima; vidi [transakcijski dnevnik](f2-transaction-journal.md). Testovi nestanka napajanja i distribuirano zaključavanje nisu potvrđeni. Nema kriptografske korelacije s lokalnim ID-em. Pozivatelj mora razriješiti nepoznati ishod. authenticateResponse() bez dnevnika ostaje samo offline provjera, ne zaštita od ponavljanja. Mrežno slanje bez dnevnika je blokirano.
+
+Za mrežno slanje obvezna je [lokalna CRL politika](certificate-revocation-api.md) za CIS i klijentski certifikat. OCSP, automatizirano osvježavanje i stvarni EDUC prihvat nisu potvrđeni.
+
+Od ovog ciklusa samo statična CRL politika nije dovoljna za mrežno slanje. Konfigurirajte [LivePkiPolicy i periodično osvježavanje](certificate-revocation-api.md) za klijentske i CIS certifikate. Stvarni mrežni PKI/EDUC prihvat nije potvrđen.
+
+TLS politika opoziva obvezna je kao sedmi argument mrežnog F2 klijenta. Offline priprema i verifikacija ne zahtijevaju mrežni TLS.
