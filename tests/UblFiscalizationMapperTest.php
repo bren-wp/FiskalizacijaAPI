@@ -159,6 +159,16 @@ final class UblFiscalizationMapperTest extends TestCase
             self::assertSame('HR porezna skupina ne odgovara UBL raspodjeli.',$e->getMessage());
         }
         $baseNode->textContent='1.00';
+        $sub=$baseNode->parentNode;
+        $extra=$doc->createElementNS('urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1','hrextac:UnexpectedFiscalData','1');
+        $sub->appendChild($extra);
+        try {
+            $mapper->prepare([$doc->saveXML()],'I','hr-extra',false,$key,$pem);
+            self::fail('Nepoznati HR podatak ne smije biti zanemaren.');
+        } catch (RuntimeException $e) {
+            self::assertNotSame('',$e->getMessage());
+        }
+        $sub->removeChild($extra);
         $line=$xp->query('//cac:ClassifiedTaxCategory[cbc:ID="AE"]/cbc:TaxExemptionReason')->item(0);
         self::assertInstanceOf(DOMElement::class,$line);
         $line->textContent='Drugi razlog';

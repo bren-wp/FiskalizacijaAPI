@@ -66,11 +66,10 @@ final class HrVatAmounts
         if (!is_string($code) || !is_string($reason) || trim($reason)==='' || trim($reason)!==$reason
             || strlen($reason)>4096
             || preg_match('/\A[\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]{1,1024}\z/uD',$reason)!==1
-            || ($category==='AE' && $code!=='VATEX-EU-AE')
-            || ($category==='E' && !preg_match('/^VATEX-EU-132(?:-1[A-Q])?$/D',$code))
             || !in_array($category,['E','AE'],true)) {
             throw new InvalidArgumentException('Nedostaje ili nije podržan VATEX kod i tekst razloga oslobođenja.');
         }
+        HrVatex::assertDomestic($category,$code);
         return [$code,$reason];
     }
 

@@ -112,6 +112,12 @@ final class UblFiscalizationMapper
         if (self::value($xp,$cat,'cbc:Name')!==$hrCode || self::value($xp,$cat,$hr?'hrextac:HRTaxScheme/cbc:ID':'cac:TaxScheme/cbc:ID')!=='VAT') {
             throw new RuntimeException('Nepodudarna HR porezna oznaka.');
         }
+        if ($hr) {
+            $scheme=self::one($xp,$cat,'hrextac:HRTaxScheme');
+            if ($cat->childElementCount!==($code===null?4:6) || $scheme->childElementCount!==1) {
+                throw new RuntimeException('Nepodržan dodatni podatak HR porezne kategorije.');
+            }
+        }
         return [$rate,$category,$hrCode,$code,$reason];
     }
 
@@ -119,6 +125,9 @@ final class UblFiscalizationMapper
     private static function verifyHrBreakdown(DOMXPath $xp, DOMElement $root, array $groups, array $profiles, int $vat): void
     {
         $extensions=$xp->query('./ext:UBLExtensions',$root);
+        if ($xp->query('//*[local-name()="UBLExtensions"]')->length!==$extensions->length) {
+            throw new RuntimeException('Nepodržana ugniježđena ili nepoznata UBL ekstenzija.');
+        }
         if ($extensions->length===0 && !isset($groups['E:0'])) {
             return;
         }
@@ -140,6 +149,9 @@ final class UblFiscalizationMapper
         }
         $seen=[];
         foreach ($subtotals as $sub) {
+            if ($sub->childElementCount!==3) {
+                throw new RuntimeException('Nepodržan dodatni podatak HR porezne skupine.');
+            }
             $profile=self::taxProfile($xp,self::one($xp,$sub,'hrextac:HRTaxCategory'),true);
             [$rate,$category]=$profile;
             $group=$category.':'.$rate;

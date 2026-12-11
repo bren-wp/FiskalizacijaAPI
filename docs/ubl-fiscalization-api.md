@@ -1,6 +1,6 @@
 # UBL → F2 fiskalizacija
 
-`UblFiscalizationMapper($hrValidator)->prepare($documents, $direction, $id, $copy, $key, $certificate)` priprema i potpisuje 1–100 UBL dokumenata. I = izlazni, U = ulazni. Pozivatelj određuje smjer, jedinstveni identifikator i indikator kopije. Izvorni UBL prolazi XSD i HR Schematron; iznosi se provjeravaju u centima. Podržan je ograničen domaći EUR profil 380/381, PDV S 5/13/25 i Z/HR:Z, E/HR:E, AE/HR:AE 0, pozitivne količine do tri decimale (najviše 999999.999), KPD CG i bankovni prijenos. Ne podržava druge porezne kategorije, popuste, troškove, predujmove, osnovne količine ni UBL proširenja; odbija ih prije slanja. Potpisani SOAP prolazi službenu F2 XSD i kriptografsku provjeru. Metoda ne šalje podatke. Stvarni EDUC prihvat i potpuna EN16931 sukladnost nisu potvrđeni. Izvor: službeni eFiskalizacija XSD u resources/f2/contracts.
+`UblFiscalizationMapper($hrValidator)->prepare($documents, $direction, $id, $copy, $key, $certificate)` priprema i potpisuje 1–100 UBL dokumenata. I = izlazni, U = ulazni. Pozivatelj određuje smjer, jedinstveni identifikator i indikator kopije. Izvorni UBL prolazi XSD i HR Schematron; iznosi se provjeravaju u centima. Podržan je ograničen domaći EUR profil 380/381, PDV S 5/13/25 i Z/HR:Z, E/HR:E, AE/HR:AE 0, pozitivne količine do tri decimale (najviše 999999.999), KPD CG i bankovni prijenos. Ne podržava druge porezne kategorije, popuste, troškove, predujmove, osnovne količine ni proizvoljna UBL proširenja; odbija ih prije slanja. Podržano je isključivo provjereno HRFISK20Data/HRTaxTotal proširenje ovog profila. Potpisani SOAP prolazi službenu F2 XSD i kriptografsku provjeru. Metoda ne šalje podatke. Stvarni EDUC prihvat i potpuna EN16931 sukladnost nisu potvrđeni. Izvor: službeni eFiskalizacija XSD u resources/f2/contracts.
 
 ## Isporuka za koju nije izdan eRačun
 
@@ -12,3 +12,5 @@ Mapper provjerava međusobno podudaranje EN kategorije, HR oznake i stope PDV-a 
 
 
 E i AE zahtijevaju isti eksplicitni VATEX kod i tekst na stavci i pripadajućoj skupini (ograničeni profil iz ubl-api.md). Mapper provjerava identičnost, izdvaja skupine prema kategoriji i stopi te prenosi razlogOslobodenja i tekstRazlogaOslobodenja prije HR oznake u oba F2 ugovora. F2 stavke ne imaju zasebna polja za te razloge. Nema gubitka različitih razloga: nepodudarni ulaz se odbija. Pravna primjenjivost i stvarni EDUC prihvat nisu potvrđeni.
+
+HR raspodjela obvezna je za E; provjerava se jednakost HR i UBL skupina, ukupnog PDV-a, osnovica, razloga i valute. Dodatni ili ugniježđeni sadržaj HR proširenja izvan podržane strukture odbija se, bez tihog gubitka podataka. HrVatex klasificira pohranjeni kanonski šifrarnik, ali ne proširuje dopuštene pravne režime mrežnog slanja.

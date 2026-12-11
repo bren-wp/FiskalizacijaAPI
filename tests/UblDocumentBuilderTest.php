@@ -173,6 +173,46 @@ final class UblDocumentBuilderTest extends TestCase
         $builder->buildInvoice($data);
     }
 
+    public function testVatexClassificationMatchesBothPinnedContracts(): void
+    {
+        $root=dirname(__DIR__).'/resources/f2/contracts/';
+        $codes=\Brendigo\Fiskalizacija\HrVatex::codes();
+        foreach (['efiskalizacija/eFiskalizacijaSchema.xsd','eizvjestavanje/eIzvjestavanjeSchema.xsd'] as $path) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->load($root.$path,LIBXML_NONET));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('x','http://www.w3.org/2001/XMLSchema');
+            $expected=[];
+            foreach ($xp->query('//x:simpleType[@name="izuzecePdv"]//x:enumeration/@value') as $node) {
+                if (str_starts_with($node->value,'VATEX-')) {
+                    $expected[]=$node->value;
+                }
+            }
+            sort($expected);
+            self::assertSame($expected,$codes);
+        }
+        foreach ($codes as $code) {
+            $classification=\Brendigo\Fiskalizacija\HrVatex::classify($code);
+            self::assertSame($code,$classification['code']);
+            self::assertNotSame('',$classification['family']);
+            if ($classification['supportedDomestic']) {
+                self::assertSame([$code,'Test'],\Brendigo\Fiskalizacija\HrVatAmounts::exemption($classification['category'],$code,'Test'));
+            } else {
+                try {
+                    \Brendigo\Fiskalizacija\HrVatAmounts::exemption('E',$code,'Test');
+                    self::fail('Nepodržani režim ne smije biti prihvaćen kao domaće oslobođenje.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertNotSame('',$e->getMessage());
+                }
+            }
+        }
+        self::assertSame('K',\Brendigo\Fiskalizacija\HrVatex::classify('VATEX-EU-IC')['category']);
+        self::assertSame('G',\Brendigo\Fiskalizacija\HrVatex::classify('VATEX-EU-G')['category']);
+        self::assertSame('O',\Brendigo\Fiskalizacija\HrVatex::classify('VATEX-EU-O')['category']);
+        $this->expectException(InvalidArgumentException::class);
+        \Brendigo\Fiskalizacija\HrVatex::classify('VATEX-EU-UNKNOWN');
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

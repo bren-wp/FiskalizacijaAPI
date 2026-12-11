@@ -9,7 +9,7 @@ Ulazna polja:
 - supplier i customer: oib, name, street, city, postalCode.
 - Račun: dueDate i iban za bankovni prijenos.
 - Odobrenje: originalId, originalDate.
-- lines: lista stavki, svaka s name, quantity, unitPriceCents, vatRate, unitCode i kpd. Opcionalni vatCategory zadano je S; za nultu stopu obvezno je vatCategory='Z' i vatRate=0.
+- lines: lista stavki, svaka s name, quantity, unitPriceCents, vatRate, unitCode i kpd. Opcionalni vatCategory zadano je S; za kategoriju Z obvezno je vatCategory='Z' i vatRate=0.
 
 Ovo nije opći EN16931 generator: nema predujmova, drugih poreznih kategorija, popusta, troškova, posebnih poreznih režima, količina iznad tri decimale, drugih valuta ni potpisivanja. Provjerite poslovni smisao, IBAN i stvarne identitete stranaka u pozivajućoj aplikaciji. Ne šalje dokumente prema Poreznoj upravi niti AMS/MPS-u.
 
@@ -17,3 +17,8 @@ Kategorija Z/HR:Z nije oslobođenje E, prijenos porezne obveze AE ili neoporeziv
 
 
 Za ograničene E/HR:E i AE/HR:AE profile navedite vatRate=0, vatCategory, vatExemptionReasonCode i vatExemptionReason na svakoj stavci. E podržava VATEX-EU-132 i VATEX-EU-132-1A do 1Q; AE zahtijeva VATEX-EU-AE. Tekst i kod moraju biti jednaki unutar iste kategorije, jer se u F2 ugovoru prenose na razini porezne skupine. Nema automatskog određivanja prava na oslobođenje ili prijenos porezne obveze. S, Z, E i AE imaju odvojene osnovice, a E i AE nulti iznos PDV-a. Drugi VATEX kodovi, tekstualni razlozi bez koda, različiti razlozi unutar kategorije i ostali porezni režimi nisu podržani u ovom ograničenom profilu.
+
+
+### VATEX šifrarnik i HR proširenje
+
+HrVatex::codes() vraća svih 59 kanonskih velikih VATEX šifri iz oba pohranjena F2 XSD ugovora. HrVatex::classify($code) vraća code, family, category (null ako nije određena u ovom profilu) i supportedDomestic. Prepoznavanje nije pravna potvrda niti dozvola slanja; aktivni domaći profil i dalje dopušta samo E/132 i AE (VATEX-EU-AE). Posebni režimi, uvoz, izvoz, isporuke unutar EU i strane nacionalne šifre ostaju blokirani. Koristi se točna kanonska velika šifra. Kategorijski odnosi provjereni su i prema https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/codelist/vatex/; ne uvoze se šifre izvan lokalnih ugovora. Generator za E uključuje HRFISK20Data/HRTaxTotal radi HR-BR-26. To ne predstavlja punu EN16931 ili pravnu verifikaciju.
