@@ -34,3 +34,5 @@ O identitet: pregledana tehnička specifikacija Porezne uprave, dokument 222, od
 K/G: uvedeni ograničeni UBL profili HR→SI i HR→CH, bez F2 aktivacije; još potrebni drugi nacionalni identiteti, vanjska provjera registracije, dokazi isporuke, prilagodbe i službena semantika F2 identifikacije. O F2 blokada ostaje.
 
 K/G dopuna: K podržava SI/AT/DE, G CH; fiksne i postotne UBL prilagodbe implementirane. Izvanmrežne kontrolne znamenke ne zamjenjuju VIES, dokaz isporuke ni službenu F2 semantiku. Nova verifikacija ovisi o CI-ju.
+
+VIES: sintaktički katalog 27 EU + XI prefiksa i eksplicitni HTTPS checkVat klijent implementirani; lokalni parser testovi ne dokazuju stvarnu registraciju niti interoperabilnost. Službeni WSDL nije preuzet, stvarna autorizirana provjera i checkVatApprox potvrda konzultacije preostaju. K UBL podržane države ostaju AT/DE/SI. O/K/G F2 blokada ostaje.

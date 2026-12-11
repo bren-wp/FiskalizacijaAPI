@@ -14,6 +14,38 @@ final class EuropeanVatIdentity
         return ['AT','DE','SI'];
     }
 
+    /** VIES prefixes, not necessarily ISO address country codes (EL, XI). */
+    private const VIES_FORMATS=[
+        'AT'=>'U[0-9]{8}','BE'=>'[0-9]{10}','BG'=>'[0-9]{9,10}',
+        'CY'=>'[0-9]{8}[A-Z]','CZ'=>'[0-9]{8,10}','DE'=>'[0-9]{9}',
+        'DK'=>'[0-9]{8}','EE'=>'[0-9]{9}','EL'=>'[0-9]{9}',
+        'ES'=>'(?:[A-Z][0-9]{7}[A-Z0-9]|[0-9]{8}[A-Z])',
+        'FI'=>'[0-9]{8}','FR'=>'[A-HJ-NP-Z0-9]{2}[0-9]{9}',
+        'HR'=>'[0-9]{11}','HU'=>'[0-9]{8}',
+        'IE'=>'(?:[0-9]{7}[A-Z]{1,2}|[0-9][A-Z][0-9]{5}[A-Z])',
+        'IT'=>'[0-9]{11}','LT'=>'(?:[0-9]{9}|[0-9]{12})',
+        'LU'=>'[0-9]{8}','LV'=>'[0-9]{11}','MT'=>'[0-9]{8}',
+        'NL'=>'[0-9]{9}B[0-9]{2}','PL'=>'[0-9]{10}','PT'=>'[0-9]{9}',
+        'RO'=>'[0-9]{2,10}','SE'=>'[0-9]{12}','SI'=>'[0-9]{8}',
+        'SK'=>'[0-9]{10}','XI'=>'(?:[0-9]{9}|[0-9]{12})',
+    ];
+
+    /** @return list<string> */
+    public static function viesPrefixes(): array
+    {
+        return array_keys(self::VIES_FORMATS);
+    }
+
+    /** Syntax screening only, intentionally separate from supported UBL/checksum profiles. */
+    public static function assertViesFormat(string $prefix,mixed $value): void
+    {
+        $pattern=self::VIES_FORMATS[$prefix]??null;
+        if ($pattern===null || !is_string($value) || strlen($value)>16
+            || preg_match('/\A'.$prefix.'(?:'.$pattern.')\z/D',$value)!==1) {
+            throw new InvalidArgumentException('Neispravan ili nepodržan VIES format.');
+        }
+    }
+
     public static function assertGln(string $value): void
     {
         if (!preg_match('/^[0-9]{13}$/D',$value) || $value==='0000000000000') {

@@ -647,6 +647,65 @@ final class UblDocumentBuilderTest extends TestCase
         }
     }
 
+    public function testViesFormatCoverageIsSeparateFromChecksumSupport(): void
+    {
+        $class=\Brendigo\Fiskalizacija\EuropeanVatIdentity::class;
+        $formats=['AT'=>'U12345678','BE'=>'0123456789','BG'=>'123456789','CY'=>'12345678M',
+            'CZ'=>'12345678','DE'=>'123456789','DK'=>'12345678','EE'=>'123456789','EL'=>'123456789',
+            'ES'=>'X1234567W','FI'=>'12345678','FR'=>'AB123456789','HR'=>'11111111119',
+            'HU'=>'12345678','IE'=>'1234567AB','IT'=>'12345678912','LT'=>'123456789123',
+            'LU'=>'12345678','LV'=>'12345678912','MT'=>'12345678','NL'=>'123456789B12',
+            'PL'=>'1234567891','PT'=>'123456789','RO'=>'12','SE'=>'123456789123','SI'=>'12345678',
+            'SK'=>'1234567891','XI'=>'123456789001'];
+        self::assertSame(array_keys($formats),$class::viesPrefixes());
+        self::assertSame(['AT','DE','SI'],$class::supportedCountries());
+        foreach ($formats as $prefix=>$number) {
+            $class::assertViesFormat($prefix,$prefix.$number);
+            foreach ([$prefix.$number.' ',$prefix.'!',strtolower($prefix).$number] as $invalid) {
+                try {
+                    $class::assertViesFormat($prefix,$invalid);
+                    self::fail('Neispravan VIES format mora biti odbijen.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertNotSame('',$e->getMessage());
+                }
+            }
+        }
+        $this->expectException(InvalidArgumentException::class);
+        $class::assertViesFormat('GB','GB123456789');
+    }
+
+    public function testViesResponseParserRejectsAmbiguousOrUncorrelatedResults(): void
+    {
+        // Offline fixtures only. No requests to the Commission or real taxpayer data.
+        $parse=new ReflectionMethod(\Brendigo\Fiskalizacija\ViesClient::class,'parse');
+        $xml='<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+            .'<checkVatResponse xmlns="urn:ec.europa.eu:taxud:vies:services:checkVat:types">'
+            .'<countryCode>SI</countryCode><vatNumber>12345679</vatNumber><requestDate>2026-12-11+01:00</requestDate>'
+            .'<valid>true</valid><name>Test</name><address>Test</address></checkVatResponse></s:Body></s:Envelope>';
+        self::assertSame(['countryCode'=>'SI','vatNumber'=>'12345679','requestDate'=>'2026-12-11+01:00','valid'=>true],
+            $parse->invoke(null,$xml,'SI','12345679'));
+        self::assertFalse($parse->invoke(null,str_replace('<valid>true','<valid>false',$xml),'SI','12345679')['valid']);
+        foreach ([
+            str_replace('12345679','12345678',$xml),
+            str_replace('<countryCode>SI','<countryCode>DE',$xml),
+            str_replace('<valid>true</valid>','<valid>true</valid><valid>false</valid>',$xml),
+            str_replace('<valid>true</valid>','<valid>yes</valid>',$xml),
+            str_replace('2026-12-11','2026-02-30',$xml),
+            str_replace('2026-12-11+01:00','2026-12-11+15:00',$xml),
+            str_replace('urn:ec.europa.eu:taxud:vies:services:checkVat:types','urn:foreign',$xml),
+            '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>'.$xml,
+            str_repeat('x',65537),
+            '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault/></s:Body></s:Envelope>',
+        ] as $invalid) {
+            try {
+                $parse->invoke(null,$invalid,'SI','12345679');
+                self::fail('Neispravan odgovor ne smije potvrditi registraciju.');
+            } catch (RuntimeException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
