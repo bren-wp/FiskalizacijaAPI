@@ -33,12 +33,19 @@ final class HrVatAmounts
         return (string)intdiv($milli,1000).($fraction===0?'':'.'.rtrim(str_pad((string)$fraction,3,'0',STR_PAD_LEFT),'0'));
     }
 
-    public static function lineCents(int $milli,int $unitPriceCents): int
+    public const MAX_DOCUMENT_CENTS=99999999999999;
+
+    public static function lineCents(int $milli,int $unitPriceCents,int $baseMilli=1000): int
     {
-        if (PHP_INT_SIZE<8 || $milli<1 || $milli>999999999 || $unitPriceCents<0 || $unitPriceCents>100000000) {
+        if (PHP_INT_SIZE<8 || $milli<1 || $milli>999999999 || $unitPriceCents<0 || $unitPriceCents>100000000 || $baseMilli<1 || $baseMilli>999999999) {
             throw new InvalidArgumentException('Iznos stavke izvan podržanog profila.');
         }
-        return intdiv($milli*$unitPriceCents+500,1000);
+        // The bounded product is below 10^17 on 64-bit PHP; no float or intermediate rounding.
+        $cents=intdiv($milli*$unitPriceCents+intdiv($baseMilli,2),$baseMilli);
+        if ($cents>self::MAX_DOCUMENT_CENTS) {
+            throw new InvalidArgumentException('Iznos stavke prekoračuje podržani novčani profil.');
+        }
+        return $cents;
     }
 
     /** Zero rate, exemption and reverse charge must never share a tax group. */

@@ -223,7 +223,7 @@ final class UblFiscalizationMapper
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')
             || self::value($xp,$root,'cbc:DocumentCurrencyCode') !== 'EUR'
-            || $xp->query('//cac:AllowanceCharge | //cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode | //cbc:BaseQuantity')->length !== 0) {
+            || $xp->query('//cac:AllowanceCharge | //cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode')->length !== 0) {
             throw new RuntimeException('UBL sadrži nepodržanu poreznu ili novčanu konstrukciju.');
         }
         self::fields($xp,$root,$out,['brojDokumenta'=>'cbc:ID','datumIzdavanja'=>'cbc:IssueDate','vrstaDokumenta'=>'cbc:'.$type.'TypeCode',($report?'valutaRacuna':'valutaERacuna')=>'cbc:DocumentCurrencyCode']);
@@ -291,6 +291,7 @@ final class UblFiscalizationMapper
         }
         self::verifyHrBreakdown($xp,$root,$groups,$profiles,$vat);
         $lines=[];
+        $mappedBaseQuantities=0;
         foreach ($xp->query('./cac:'.$type.'Line',$root) as $line) {
             $target=self::add($out,$report?'StavkaRacuna':'StavkaERacuna');
             $quantity=self::one($xp,$line,'cbc:'.($type==='Invoice'?'InvoicedQuantity':'CreditedQuantity'));
@@ -303,7 +304,27 @@ final class UblFiscalizationMapper
             self::add($target,'jedinicaMjere',$quantity->getAttribute('unitCode'));
             $lineNet=self::money($xp,$line,$target,'neto','cbc:LineExtensionAmount');
             $price=self::money($xp,$line,$target,'artiklNetoCijena','cac:Price/cbc:PriceAmount');
-            if ($price > 100000000 || $lineNet !== HrVatAmounts::lineCents($milli,$price)) {
+            $baseMilli=1000;
+            $baseNodes=$xp->query('./cac:Price/cbc:BaseQuantity',$line);
+            try {
+                if ($baseNodes->length!==0) {
+                    $mappedBaseQuantities++;
+                    $base=self::one($xp,$line,'cac:Price/cbc:BaseQuantity');
+                    $baseMilli=HrVatAmounts::quantityMilli(self::value($xp,$line,'cac:Price/cbc:BaseQuantity'));
+                    self::add($target,'artiklOsnovnaKolicina',HrVatAmounts::quantityText($baseMilli));
+                    if ($base->hasAttribute('unitCode')) {
+                        $unit=$base->getAttribute('unitCode');
+                        if ($unit==='' || $unit!==$quantity->getAttribute('unitCode')) {
+                            throw new RuntimeException('Jedinica osnovne količine ne odgovara jedinici stavke.');
+                        }
+                        self::add($target,'artiklJedinicaMjereZaOsnovnuKolicinu',$unit);
+                    }
+                }
+                $expected=HrVatAmounts::lineCents($milli,$price,$baseMilli);
+            } catch (\InvalidArgumentException $e) {
+                throw new RuntimeException('Cijena ili osnovna količina izvan podržanog profila.',0,$e);
+            }
+            if ($lineNet!==$expected) {
                 throw new RuntimeException('Nedosljedna cijena stavke.');
             }
             $item=self::one($xp,$line,'cac:Item');
@@ -331,6 +352,9 @@ final class UblFiscalizationMapper
                 throw new RuntimeException('Stavke prekoračuju poreznu osnovicu skupine.');
             }
             $lines[$group]=$prior+$lineNet;
+        }
+        if ($xp->query('//cbc:BaseQuantity')->length!==$mappedBaseQuantities) {
+            throw new RuntimeException('Nepodržana osnovna količina izvan cijene stavke.');
         }
         ksort($lines);
         ksort($groups);

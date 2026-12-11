@@ -176,6 +176,46 @@ final class UblFiscalizationMapperTest extends TestCase
         $mapper->prepare([$doc->saveXML()],'I','exempt-invalid',false,$key,$pem);
     }
 
+    public function testPriceBaseQuantityMapsWithoutLosingUnitsOrRounding(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['lines'][0]['priceBaseQuantity']=2;
+        $data['lines'][0]['priceBaseUnitCode']='H87';
+        $data['lines'][1]['priceBaseQuantity']='0.5';
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach ([
+            'eFiskalizacija'=>$mapper->prepare([$ubl],'I','base-1',false,$key,$pem),
+            'eIzvjestavanje'=>$mapper->prepareUnissuedSupply([$ubl],'base-2',false,$key,$pem),
+        ] as $namespace=>$soap) {
+            \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($soap));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/'.$namespace);
+            self::assertSame('2',$xp->evaluate('string((//f:artiklOsnovnaKolicina)[1])'));
+            self::assertSame('0.5',$xp->evaluate('string((//f:artiklOsnovnaKolicina)[2])'));
+            self::assertSame('H87',$xp->evaluate('string(//f:artiklJedinicaMjereZaOsnovnuKolicinu)'));
+            self::assertSame(1,$xp->query('//f:artiklJedinicaMjereZaOsnovnuKolicinu')->length);
+            self::assertSame('10.89',$xp->evaluate('string(//f:iznosSPdv)'));
+            self::assertSame('1.41',$xp->evaluate('string(//f:DokumentUkupanIznos/f:pdv)'));
+        }
+        $doc=new DOMDocument();
+        self::assertTrue($doc->loadXML($ubl));
+        $xp=new DOMXPath($doc);
+        $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+        $base=$xp->query('//cbc:BaseQuantity')->item(0);
+        self::assertInstanceOf(DOMElement::class,$base);
+        $base->textContent='3';
+        $this->expectException(RuntimeException::class);
+        $mapper->prepare([$doc->saveXML()],'I','base-invalid',false,$key,$pem);
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');

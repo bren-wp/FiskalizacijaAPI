@@ -162,16 +162,27 @@ final class UblDocumentBuilder
             if (isset($groups[$group]) && $groups[$group]['meta']!==$meta) {
                 throw new InvalidArgumentException('Razlozi oslobođenja unutar porezne skupine moraju biti jednaki.');
             }
-            $total = HrVatAmounts::lineCents($quantity,$price);
+            $baseMilli=array_key_exists('priceBaseQuantity',$line)?HrVatAmounts::quantityMilli($line['priceBaseQuantity']):1000;
+            if (array_key_exists('priceBaseUnitCode',$line)
+                && (!array_key_exists('priceBaseQuantity',$line) || $line['priceBaseUnitCode']!==self::string($line,'unitCode'))) {
+                throw new InvalidArgumentException('Jedinica osnovne količine mora odgovarati jedinici stavke.');
+            }
+            $total = HrVatAmounts::lineCents($quantity,$price,$baseMilli);
+            if ($total>HrVatAmounts::MAX_DOCUMENT_CENTS-$net) {
+                throw new InvalidArgumentException('Neto iznos dokumenta prekoračuje podržani profil.');
+            }
             $net += $total;
             $groups[$group]=['meta'=>$meta,'base'=>($groups[$group]['base']??0)+$total];
-            $calculated[] = [$line,$quantity,$price,$rate,$total,$category,$code,$reason];
+            $calculated[] = [$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli];
         }
         $taxTotal = 0;
         $taxes = [];
         foreach ($groups as $group=>$entry) {
             $taxes[$group]=HrVatAmounts::vatCents($entry['base'],$entry['meta'][0]);
             $taxTotal+=$taxes[$group];
+        }
+        if ($taxTotal>HrVatAmounts::MAX_DOCUMENT_CENTS-$net) {
+            throw new InvalidArgumentException('Bruto iznos dokumenta prekoračuje podržani profil.');
         }
         // HR-BR-26 requires an HR VAT breakdown for exempt supplies.
         // In this bounded profile all groups retain their original category and base.
@@ -201,7 +212,7 @@ final class UblDocumentBuilder
         self::amount($monetary, 'TaxExclusiveAmount', $net);
         self::amount($monetary, 'TaxInclusiveAmount', $net+$taxTotal);
         self::amount($monetary, 'PayableAmount', $net+$taxTotal);
-        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total,$category,$code,$reason]) {
+        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli]) {
             $node = self::add($root, 'cac', $type.'Line');
             self::add($node, 'cbc', 'ID', (string)($i+1));
             self::add($node, 'cbc', $credit ? 'CreditedQuantity' : 'InvoicedQuantity', HrVatAmounts::quantityText($quantity), ['unitCode'=>self::string($line,'unitCode')]);
@@ -210,7 +221,12 @@ final class UblDocumentBuilder
             self::add($item, 'cbc', 'Name', self::string($line, 'name'));
             self::add(self::add($item, 'cac', 'CommodityClassification'), 'cbc', 'ItemClassificationCode', self::string($line,'kpd'), ['listID'=>'CG']);
             self::category($item, 'ClassifiedTaxCategory', $rate,$category,$code,$reason);
-            self::amount(self::add($node, 'cac', 'Price'), 'PriceAmount', $price);
+            $priceNode=self::add($node,'cac','Price');
+            self::amount($priceNode,'PriceAmount',$price);
+            if (array_key_exists('priceBaseQuantity',$line)) {
+                $attributes=array_key_exists('priceBaseUnitCode',$line)?['unitCode'=>$line['priceBaseUnitCode']]:[];
+                self::add($priceNode,'cbc','BaseQuantity',HrVatAmounts::quantityText($baseMilli),$attributes);
+            }
         }
         $xml = $doc->saveXML();
         $this->validator->validate($xml);

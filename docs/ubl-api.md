@@ -22,3 +22,7 @@ Za ograničene E/HR:E i AE/HR:AE profile navedite vatRate=0, vatCategory, vatExe
 ### VATEX šifrarnik i HR proširenje
 
 HrVatex::codes() vraća svih 59 kanonskih velikih VATEX šifri iz oba pohranjena F2 XSD ugovora. HrVatex::classify($code) vraća code, family, category (null ako nije određena u ovom profilu) i supportedDomestic. Prepoznavanje nije pravna potvrda niti dozvola slanja; aktivni domaći profil i dalje dopušta samo E/132 i AE (VATEX-EU-AE). Posebni režimi, uvoz, izvoz, isporuke unutar EU i strane nacionalne šifre ostaju blokirani. Koristi se točna kanonska velika šifra. Kategorijski odnosi provjereni su i prema https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/codelist/vatex/; ne uvoze se šifre izvan lokalnih ugovora. Generator za E uključuje HRFISK20Data/HRTaxTotal radi HR-BR-26. To ne predstavlja punu EN16931 ili pravnu verifikaciju.
+
+### Osnovna količina cijene (BT-149/150)
+
+Stavka može sadržavati opcionalni `priceBaseQuantity` (pozitivan cijeli broj ili decimalni niz do tri decimale, najviše 999999.999) i opcionalni `priceBaseUnitCode` jednak `unitCode`. `unitPriceCents` tada predstavlja cijenu za tu osnovnu količinu. Bez osnovne količine vrijedi postojeća cijena za jednu jedinicu. Neto stavke računa se kao količina × cijena / osnovna količina uz jedno half-up zaokruživanje na cent. Neto i bruto dokumenta ograničeni su na 999999999999.99 EUR, kao u mapperu. Bez automatske pretvorbe mjernih jedinica ili float aritmetike.

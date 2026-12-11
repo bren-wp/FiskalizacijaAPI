@@ -213,6 +213,52 @@ final class UblDocumentBuilderTest extends TestCase
         \Brendigo\Fiskalizacija\HrVatex::classify('VATEX-EU-UNKNOWN');
     }
 
+    public function testPriceBaseQuantityUsesExactRationalArithmetic(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $data['lines'][0]['priceBaseQuantity']=2;
+        $data['lines'][0]['priceBaseUnitCode']='H87';
+        $data['lines'][1]['priceBaseQuantity']='0.5';
+        foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            self::assertSame('2',$xp->evaluate('string((//cac:Price/cbc:BaseQuantity)[1])'));
+            self::assertSame('0.5',$xp->evaluate('string((//cac:Price/cbc:BaseQuantity)[2])'));
+            self::assertSame('H87',$xp->evaluate('string((//cbc:BaseQuantity)[1]/@unitCode)'));
+            self::assertSame('9.48',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:LineExtensionAmount)'));
+            self::assertSame('1.41',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+            self::assertSame('10.89',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:PayableAmount)'));
+        }
+        self::assertSame(152,\Brendigo\Fiskalizacija\HrVatAmounts::lineCents(3000,101,2000));
+        self::assertSame(33,\Brendigo\Fiskalizacija\HrVatAmounts::lineCents(1000,100,3000));
+    }
+
+    public function testPriceBaseQuantityRejectsInvalidOrOverflowingValues(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach ([
+            ['priceBaseQuantity'=>0],
+            ['priceBaseQuantity'=>'0.0001'],
+            ['priceBaseQuantity'=>1.5],
+            ['priceBaseUnitCode'=>'H87'],
+            ['priceBaseQuantity'=>2,'priceBaseUnitCode'=>'KGM'],
+            ['quantity'=>100000,'unitPriceCents'=>100000000,'priceBaseQuantity'=>'0.001'],
+        ] as $changes) {
+            $data=$this->data();
+            $data['lines'][0]=array_replace($data['lines'][0],$changes);
+            try {
+                $builder->buildInvoice($data);
+                self::fail('Nepodržana osnovna količina mora biti odbijena.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
