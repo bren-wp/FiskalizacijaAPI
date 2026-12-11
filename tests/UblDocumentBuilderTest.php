@@ -349,6 +349,47 @@ final class UblDocumentBuilderTest extends TestCase
         }
     }
 
+    public function testExemptAndReverseChargeAdjustmentsRetainSeparateTaxProfiles(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $line=['name'=>'Test oslobođenja','quantity'=>2,'unitPriceCents'=>100,'vatRate'=>0,'unitCode'=>'H87','kpd'=>'01.11.11'];
+        $data['lines'][]=$line+['vatCategory'=>'E','vatExemptionReasonCode'=>'VATEX-EU-132','vatExemptionReason'=>'Oslobođenje PDV-a',
+            'adjustments'=>[['charge'=>false,'amountCents'=>20,'percent'=>10,'baseCents'=>200,'reason'=>'Popust stavke']]];
+        $data['lines'][]=$line+['vatCategory'=>'AE','vatExemptionReasonCode'=>'VATEX-EU-AE','vatExemptionReason'=>'Prijenos porezne obveze',
+            'adjustments'=>[['charge'=>true,'amountCents'=>30,'reason'=>'Trošak stavke']]];
+        $data['adjustments']=[
+            ['charge'=>false,'amountCents'=>18,'percent'=>10,'baseCents'=>180,'vatRate'=>0,'vatCategory'=>'E','reason'=>'Popust E','reasonCode'=>'95'],
+            ['charge'=>true,'amountCents'=>10,'vatRate'=>0,'vatCategory'=>'E','reason'=>'Trošak E'],
+            ['charge'=>false,'amountCents'=>23,'percent'=>10,'baseCents'=>230,'vatRate'=>0,'vatCategory'=>'AE','reason'=>'Popust AE'],
+            ['charge'=>true,'amountCents'=>20,'vatRate'=>0,'vatCategory'=>'AE','reason'=>'Trošak AE'],
+        ];
+        foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            $xp->registerNamespace('hrextac','urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1');
+            foreach (['E'=>['1.72','VATEX-EU-132'],'AE'=>['2.27','VATEX-EU-AE']] as $category=>[$base,$code]) {
+                $p='/*/cac:TaxTotal/cac:TaxSubtotal[cac:TaxCategory/cbc:ID="'.$category.'"]';
+                $hr='//hrextac:HRTaxSubtotal[hrextac:HRTaxCategory/cbc:ID="'.$category.'"]';
+                self::assertSame($base,$xp->evaluate('string('.$p.'/cbc:TaxableAmount)'));
+                self::assertSame($base,$xp->evaluate('string('.$hr.'/cbc:TaxableAmount)'));
+                self::assertSame('0.00',$xp->evaluate('string('.$p.'/cbc:TaxAmount)'));
+                self::assertSame(2,$xp->query('/*/cac:AllowanceCharge/cac:TaxCategory[cbc:ID="'.$category.'" and cbc:TaxExemptionReasonCode="'.$code.'"]')->length);
+            }
+            foreach (['LineExtensionAmount'=>'11.11','AllowanceTotalAmount'=>'0.41','ChargeTotalAmount'=>'0.30','TaxExclusiveAmount'=>'11.00','PayableAmount'=>'12.28'] as $name=>$value) {
+                self::assertSame($value,$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:'.$name.')'));
+            }
+            self::assertSame('1.28',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+        }
+        // A caller cannot attach a different tax reason to an adjustment.
+        $data['adjustments'][0]['vatExemptionReasonCode']='VATEX-EU-AE';
+        $this->expectException(InvalidArgumentException::class);
+        $builder->buildInvoice($data);
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

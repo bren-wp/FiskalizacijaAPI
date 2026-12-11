@@ -268,7 +268,7 @@ final class UblDocumentBuilder
             }
             $points=self::percentage($entry,$groups[$group]['base'],$amount);
             $node=self::adjustmentNode($root,$entry,$groups[$group]['base'],$points);
-            self::category($node,'TaxCategory',$rate,$category,null,null);
+            self::category($node,'TaxCategory',...$groups[$group]['meta']);
         }
         foreach ($adjusted as $group=>$entry) {
             $groups[$group]['base']=HrVatAmounts::adjustedBase($groups[$group]['base'],$entry['allowance']??0,$entry['charge']??0);

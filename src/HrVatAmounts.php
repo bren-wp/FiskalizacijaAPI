@@ -80,11 +80,11 @@ final class HrVatAmounts
         return [$code,$reason];
     }
 
-    /** Positive fixed document adjustment, limited to S/Z groups. */
+    /** Positive adjustment in an explicitly supported domestic tax category. */
     public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null): void
     {
         self::category($rate,$category);
-        if (!in_array($category,['S','Z'],true) || $amount<1 || $amount>self::MAX_DOCUMENT_CENTS
+        if ($amount<1 || $amount>self::MAX_DOCUMENT_CENTS
             || !is_string($reason) || trim($reason)==='' || trim($reason)!==$reason || strlen($reason)>4096
             || preg_match('/\A[\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]{1,1024}\z/uD',$reason)!==1
             || ($code!==null && ($charge || !in_array($code,['64','95','100','102','103','104','105','106','109','98'],true)))) {

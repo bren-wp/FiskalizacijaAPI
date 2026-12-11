@@ -357,10 +357,10 @@ final class UblFiscalizationMapper
                 }
                 $cat=self::one($xp,$node,'cac:TaxCategory');
                 $profile=self::taxProfile($xp,$cat);
-                [$rate,$category,$hrCode]=$profile;
+                [$rate,$category,$hrCode,$taxCode,$taxReason]=$profile;
                 $group=$category.':'.$rate;
                 if (($profiles[$group]??null)!==$profile
-                    || $cat->childElementCount!==4 || self::one($xp,$cat,'cac:TaxScheme')->childElementCount!==1) {
+                    || $cat->childElementCount!==($taxCode===null?4:6) || self::one($xp,$cat,'cac:TaxScheme')->childElementCount!==1) {
                     throw new RuntimeException('Nepodržana struktura popusta ili troška.');
                 }
                 [, $amount,$reason,$code,$base]=self::adjustmentData($xp,$node,$rate,$category,true);
@@ -383,6 +383,10 @@ final class UblFiscalizationMapper
                     $mappedAllowances+=$amount;
                 }
                 self::add($target,'stopaPdv',(string)$rate);
+                if ($charge && $taxCode!==null) {
+                    self::add($target,'tekstRazlogaOslobodenjaPdv',$taxReason);
+                    self::add($target,'razlogOslobodenjaPdv',$taxCode);
+                }
                 if (!$charge) {
                     self::add($target,'tekstRazlogaPopusta',$reason);
                     if ($code!==null) {
