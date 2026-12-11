@@ -92,6 +92,38 @@ final class HrVatAmounts
         }
     }
 
+    /** Percentage in basis points (1 = 0.01%), with a single half-up rounding. */
+    public static function percentageBasisPoints(mixed $value): int
+    {
+        if (is_int($value)) {
+            $value=(string)$value;
+        }
+        if (!is_string($value) || !preg_match('/^([0-9]{1,3})(?:\.([0-9]{1,2}))?$/D',$value,$m)) {
+            throw new InvalidArgumentException('Postotak mora biti decimalni niz ili cijeli broj do dvije decimale.');
+        }
+        $points=(int)$m[1]*100+(int)str_pad($m[2]??'',2,'0');
+        if ($points<1 || $points>10000) {
+            throw new InvalidArgumentException('Postotak izvan raspona 0,01–100.');
+        }
+        return $points;
+    }
+
+    public static function percentageCents(int $base,int $points): int
+    {
+        if (PHP_INT_SIZE<8 || $base<1 || $base>self::MAX_DOCUMENT_CENTS || $points<1 || $points>10000) {
+            throw new InvalidArgumentException('Osnovica ili postotak izvan podržanog profila.');
+        }
+        return intdiv($base*$points+5000,10000);
+    }
+
+    public static function percentageText(int $points): string
+    {
+        if ($points<1 || $points>10000) {
+            throw new InvalidArgumentException('Postotak izvan podržanog profila.');
+        }
+        return intdiv($points,100).'.'.str_pad((string)($points%100),2,'0',STR_PAD_LEFT);
+    }
+
     public static function adjustedBase(int $base,int $allowance,int $charge): int
     {
         if ($base<0 || $base>self::MAX_DOCUMENT_CENTS || $allowance<0 || $allowance>$base

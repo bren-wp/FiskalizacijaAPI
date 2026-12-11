@@ -253,6 +253,46 @@ final class UblFiscalizationMapperTest extends TestCase
         $mapper->prepare([$invalid],'I','adjust-invalid',false,$key,$pem);
     }
 
+    public function testPercentageAndLineAdjustmentsMapVerifiedNetToBothContracts(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['lines'][0]['adjustments']=[['charge'=>false,'amountCents'=>30,'percent'=>10,'baseCents'=>303,'reason'=>'Popust']];
+        $data['lines'][1]['adjustments']=[['charge'=>true,'amountCents'=>2,'reason'=>'Trošak']];
+        $data['adjustments']=[
+            ['charge'=>false,'amountCents'=>27,'percent'=>10,'baseCents'=>273,'vatRate'=>25,'vatCategory'=>'S','reason'=>'Popust'],
+            ['charge'=>true,'amountCents'=>50,'percent'=>'12.5','baseCents'=>400,'vatRate'=>13,'vatCategory'=>'S','reason'=>'Trošak'],
+        ];
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach ([
+            'eFiskalizacija'=>$mapper->prepare([$ubl],'I','percent-1',false,$key,$pem),
+            'eIzvjestavanje'=>$mapper->prepareUnissuedSupply([$ubl],'percent-2',false,$key,$pem),
+        ] as $namespace=>$soap) {
+            \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($soap));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/'.$namespace);
+            foreach (['neto'=>'6.73','popust'=>'0.27','trosak'=>'0.50','iznosBezPdv'=>'6.96','pdv'=>'1.21','iznosSPdv'=>'8.17'] as $name=>$value) {
+                self::assertSame($value,$xp->evaluate('string(//f:DokumentUkupanIznos/f:'.$name.')'));
+            }
+            self::assertSame('2.73',$xp->evaluate('string((//f:StavkaERacuna/f:neto | //f:StavkaRacuna/f:neto)[1])'));
+            self::assertSame('4.00',$xp->evaluate('string((//f:StavkaERacuna/f:neto | //f:StavkaRacuna/f:neto)[2])'));
+            self::assertSame(1,$xp->query('//f:DokumentPopust')->length);
+            self::assertSame(1,$xp->query('//f:DokumentTrosak')->length);
+        }
+        // 10% of 3.04 still rounds to 0.30; the base nevertheless must equal the line's initial net.
+        $invalid=str_replace('>3.03</cbc:BaseAmount>','>3.04</cbc:BaseAmount>',$ubl);
+        self::assertNotSame($ubl,$invalid);
+        $this->expectException(RuntimeException::class);
+        $mapper->prepare([$invalid],'I','percent-invalid',false,$key,$pem);
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');

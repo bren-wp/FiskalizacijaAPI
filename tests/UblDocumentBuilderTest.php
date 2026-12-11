@@ -302,6 +302,53 @@ final class UblDocumentBuilderTest extends TestCase
         }
     }
 
+    public function testPercentageAndLineAdjustmentsUseExactArithmetic(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $data['lines'][0]['adjustments']=[['charge'=>false,'amountCents'=>30,'percent'=>10,'baseCents'=>303,'reason'=>'Popust']];
+        $data['lines'][1]['adjustments']=[['charge'=>true,'amountCents'=>2,'reason'=>'Trošak']];
+        $data['adjustments']=[
+            ['charge'=>false,'amountCents'=>27,'percent'=>10,'baseCents'=>273,'vatRate'=>25,'vatCategory'=>'S','reason'=>'Popust'],
+            ['charge'=>true,'amountCents'=>50,'percent'=>'12.5','baseCents'=>400,'vatRate'=>13,'vatCategory'=>'S','reason'=>'Trošak'],
+        ];
+        foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            self::assertSame(4,$xp->query('//cac:AllowanceCharge')->length);
+            self::assertSame(3,$xp->query('//cbc:MultiplierFactorNumeric')->length);
+            self::assertSame('6.73',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:LineExtensionAmount)'));
+            self::assertSame('6.96',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount)'));
+            self::assertSame('1.21',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+            self::assertSame('8.17',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:PayableAmount)'));
+        }
+        self::assertSame(1,\Brendigo\Fiskalizacija\HrVatAmounts::percentageCents(1,5000));
+        self::assertSame(99999999999999,\Brendigo\Fiskalizacija\HrVatAmounts::percentageCents(99999999999999,10000));
+    }
+
+    public function testPercentageRejectsInconsistentAndUnsupportedInputs(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $base=['charge'=>false,'amountCents'=>30,'percent'=>10,'baseCents'=>303,'reason'=>'Popust'];
+        foreach ([
+            ['percent'=>10.0],['percent'=>'100.01'],['percent'=>'0.001'],['percent'=>'1e1'],
+            ['baseCents'=>304],['baseCents'=>null],['amountCents'=>31],
+            ['charge'=>false,'amountCents'=>304,'percent'=>100],
+        ] as $changes) {
+            $data=$this->data();
+            $data['lines'][0]['adjustments']=[array_replace($base,$changes)];
+            try {
+                $builder->buildInvoice($data);
+                self::fail('Nepodržana postotna prilagodba mora biti odbijena.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

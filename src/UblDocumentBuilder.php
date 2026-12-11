@@ -101,6 +101,37 @@ final class UblDocumentBuilder
         self::add(self::add($cat, $prefix, $prefix === 'hrextac' ? 'HRTaxScheme' : 'TaxScheme'), 'cbc', 'ID', 'VAT');
     }
 
+    /** Check percentage metadata against the unadjusted line or group base. */
+    private static function percentage(array $entry,int $base,int $amount): ?int
+    {
+        if (!array_key_exists('percent',$entry) && !array_key_exists('baseCents',$entry)) {
+            return null;
+        }
+        $points=HrVatAmounts::percentageBasisPoints($entry['percent']??null);
+        if (($entry['baseCents']??null)!==$base || HrVatAmounts::percentageCents($base,$points)!==$amount) {
+            throw new InvalidArgumentException('Postotak, osnovica i iznos popusta ili troška nisu usklađeni.');
+        }
+        return $points;
+    }
+
+    private static function adjustmentNode(DOMElement $parent,array $entry,int $base,?int $points): DOMElement
+    {
+        $node=self::add($parent,'cac','AllowanceCharge');
+        self::add($node,'cbc','ChargeIndicator',$entry['charge']?'true':'false');
+        if (isset($entry['reasonCode'])) {
+            self::add($node,'cbc','AllowanceChargeReasonCode',$entry['reasonCode']);
+        }
+        self::add($node,'cbc','AllowanceChargeReason',$entry['reason']);
+        if ($points!==null) {
+            self::add($node,'cbc','MultiplierFactorNumeric',HrVatAmounts::percentageText($points));
+        }
+        self::amount($node,'Amount',$entry['amountCents']);
+        if ($points!==null) {
+            self::amount($node,'BaseAmount',$base);
+        }
+        return $node;
+    }
+
     private function build(array $data, bool $credit): string
     {
         if (PHP_INT_SIZE < 8) {
@@ -167,13 +198,40 @@ final class UblDocumentBuilder
                 && (!array_key_exists('priceBaseQuantity',$line) || $line['priceBaseUnitCode']!==self::string($line,'unitCode'))) {
                 throw new InvalidArgumentException('Jedinica osnovne količine mora odgovarati jedinici stavke.');
             }
-            $total = HrVatAmounts::lineCents($quantity,$price,$baseMilli);
+            $initial=HrVatAmounts::lineCents($quantity,$price,$baseMilli);
+            $lineAdjustments=array_key_exists('adjustments',$line)?$line['adjustments']:[];
+            if (!is_array($lineAdjustments) || !array_is_list($lineAdjustments) || count($lineAdjustments)>100) {
+                throw new InvalidArgumentException('Neispravna lista prilagodbi stavke.');
+            }
+            $lineAllowance=0;
+            $lineCharge=0;
+            $lineEntries=[];
+            foreach ($lineAdjustments as $entry) {
+                if (!is_array($entry) || array_diff(array_keys($entry),['charge','amountCents','reason','reasonCode','percent','baseCents'])!==[]
+                    || !is_bool($entry['charge']??null)) {
+                    throw new InvalidArgumentException('Neispravna prilagodba stavke.');
+                }
+                $amount=self::integer($entry,'amountCents',1,HrVatAmounts::MAX_DOCUMENT_CENTS);
+                HrVatAmounts::adjustment($amount,$rate,$category,$entry['charge'],$entry['reason']??null,$entry['reasonCode']??null);
+                $points=self::percentage($entry,$initial,$amount);
+                $sum=$entry['charge']?$lineCharge:$lineAllowance;
+                if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
+                    throw new InvalidArgumentException('Zbroj prilagodbi stavke prekoračuje profil.');
+                }
+                if ($entry['charge']) {
+                    $lineCharge+=$amount;
+                } else {
+                    $lineAllowance+=$amount;
+                }
+                $lineEntries[]=[$entry,$points];
+            }
+            $total=HrVatAmounts::adjustedBase($initial,$lineAllowance,$lineCharge);
             if ($total>HrVatAmounts::MAX_DOCUMENT_CENTS-$net) {
                 throw new InvalidArgumentException('Neto iznos dokumenta prekoračuje podržani profil.');
             }
             $net += $total;
             $groups[$group]=['meta'=>$meta,'base'=>($groups[$group]['base']??0)+$total];
-            $calculated[] = [$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli];
+            $calculated[] = [$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli,$initial,$lineEntries];
         }
         $adjustments=array_key_exists('adjustments',$data)?$data['adjustments']:[];
         if (!is_array($adjustments) || !array_is_list($adjustments) || count($adjustments)>1000) {
@@ -183,7 +241,7 @@ final class UblDocumentBuilder
         $charges=0;
         $adjusted=[];
         foreach ($adjustments as $entry) {
-            if (!is_array($entry) || array_diff(array_keys($entry),['charge','amountCents','vatRate','vatCategory','reason','reasonCode'])!==[]
+            if (!is_array($entry) || array_diff(array_keys($entry),['charge','amountCents','vatRate','vatCategory','reason','reasonCode','percent','baseCents'])!==[]
                 || !is_bool($entry['charge']??null) || !is_string($entry['vatCategory']??null)) {
                 throw new InvalidArgumentException('Neispravna struktura popusta ili troška.');
             }
@@ -208,13 +266,8 @@ final class UblDocumentBuilder
             } else {
                 $allowances+=$amount;
             }
-            $node=self::add($root,'cac','AllowanceCharge');
-            self::add($node,'cbc','ChargeIndicator',$charge?'true':'false');
-            if (isset($entry['reasonCode'])) {
-                self::add($node,'cbc','AllowanceChargeReasonCode',$entry['reasonCode']);
-            }
-            self::add($node,'cbc','AllowanceChargeReason',$entry['reason']);
-            self::amount($node,'Amount',$amount);
+            $points=self::percentage($entry,$groups[$group]['base'],$amount);
+            $node=self::adjustmentNode($root,$entry,$groups[$group]['base'],$points);
             self::category($node,'TaxCategory',$rate,$category,null,null);
         }
         foreach ($adjusted as $group=>$entry) {
@@ -264,11 +317,14 @@ final class UblDocumentBuilder
             self::amount($monetary,'ChargeTotalAmount',$charges);
         }
         self::amount($monetary, 'PayableAmount', $exclusive+$taxTotal);
-        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli]) {
+        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli,$initial,$lineEntries]) {
             $node = self::add($root, 'cac', $type.'Line');
             self::add($node, 'cbc', 'ID', (string)($i+1));
             self::add($node, 'cbc', $credit ? 'CreditedQuantity' : 'InvoicedQuantity', HrVatAmounts::quantityText($quantity), ['unitCode'=>self::string($line,'unitCode')]);
             self::amount($node, 'LineExtensionAmount', $total);
+            foreach ($lineEntries as [$entry,$points]) {
+                self::adjustmentNode($node,$entry,$initial,$points);
+            }
             $item = self::add($node, 'cac', 'Item');
             self::add($item, 'cbc', 'Name', self::string($line, 'name'));
             self::add(self::add($item, 'cac', 'CommodityClassification'), 'cbc', 'ItemClassificationCode', self::string($line,'kpd'), ['listID'=>'CG']);

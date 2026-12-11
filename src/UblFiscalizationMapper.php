@@ -81,6 +81,46 @@ final class UblFiscalizationMapper
         return $cents;
     }
 
+    /** Read fixed or percentage adjustment, without accepting unrepresented monetary fields. */
+    private static function adjustmentData(DOMXPath $xp,DOMElement $node,int $rate,string $category,bool $document): array
+    {
+        $indicator=self::value($xp,$node,'cbc:ChargeIndicator');
+        if (!in_array($indicator,['false','0','true','1'],true)) {
+            throw new RuntimeException('Neispravan indikator troška.');
+        }
+        $charge=in_array($indicator,['true','1'],true);
+        $code=$xp->query('./cbc:AllowanceChargeReasonCode',$node)->length===0?null:self::value($xp,$node,'cbc:AllowanceChargeReasonCode');
+        $reason=self::value($xp,$node,'cbc:AllowanceChargeReason');
+        $amountNode=self::one($xp,$node,'cbc:Amount');
+        if ($amountNode->getAttribute('currencyID')!=='EUR') {
+            throw new RuntimeException('Popust ili trošak mora biti u EUR.');
+        }
+        $amount=self::cents(self::value($xp,$node,'cbc:Amount'));
+        $hasPercent=$xp->query('./cbc:MultiplierFactorNumeric',$node)->length!==0;
+        $hasBase=$xp->query('./cbc:BaseAmount',$node)->length!==0;
+        if ($hasPercent!==$hasBase || $node->childElementCount!==3+($code===null?0:1)+($document?1:0)+($hasPercent?2:0)) {
+            throw new RuntimeException('Nepodržana struktura popusta ili troška.');
+        }
+        $base=null;
+        try {
+            HrVatAmounts::adjustment($amount,$rate,$category,$charge,$reason,$code);
+            if ($hasPercent) {
+                $baseNode=self::one($xp,$node,'cbc:BaseAmount');
+                if ($baseNode->getAttribute('currencyID')!=='EUR') {
+                    throw new RuntimeException('Osnovica popusta ili troška mora biti u EUR.');
+                }
+                $base=self::cents(self::value($xp,$node,'cbc:BaseAmount'));
+                $points=HrVatAmounts::percentageBasisPoints(self::value($xp,$node,'cbc:MultiplierFactorNumeric'));
+                if (HrVatAmounts::percentageCents($base,$points)!==$amount) {
+                    throw new RuntimeException('Postotak, osnovica i iznos prilagodbe nisu usklađeni.');
+                }
+            }
+        } catch (\InvalidArgumentException $e) {
+            throw new RuntimeException('Nepodržan popust ili trošak.',0,$e);
+        }
+        return [$charge,$amount,$reason,$code,$base];
+    }
+
     private static function party(DOMXPath $xp, DOMElement $from, DOMElement $to): void
     {
         self::fields($xp,$from,$to,['ime'=>'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName']);
@@ -297,9 +337,11 @@ final class UblFiscalizationMapper
         }
         self::verifyHrBreakdown($xp,$root,$groups,$profiles,$vat);
         $adjustmentNodes=$xp->query('./cac:AllowanceCharge',$root);
-        if ($xp->query('//cac:AllowanceCharge')->length!==$adjustmentNodes->length || $adjustmentNodes->length>1000) {
-            throw new RuntimeException('Podržani su samo popusti i troškovi na razini dokumenta.');
+        if ($adjustmentNodes->length>1000) {
+            throw new RuntimeException('Previše dokumentnih prilagodbi.');
         }
+        $mappedAdjustments=$adjustmentNodes->length;
+        $adjustmentBases=[];
         $adjusted=[];
         $mappedAllowances=0;
         $mappedCharges=0;
@@ -313,23 +355,20 @@ final class UblFiscalizationMapper
                 if (in_array($indicator,['true','1'],true)!==$charge) {
                     continue;
                 }
-                $code=$xp->query('./cbc:AllowanceChargeReasonCode',$node)->length===0?null:self::value($xp,$node,'cbc:AllowanceChargeReasonCode');
-                $reason=self::value($xp,$node,'cbc:AllowanceChargeReason');
                 $cat=self::one($xp,$node,'cac:TaxCategory');
                 $profile=self::taxProfile($xp,$cat);
                 [$rate,$category,$hrCode]=$profile;
                 $group=$category.':'.$rate;
-                if (($profiles[$group]??null)!==$profile || $node->childElementCount!==($code===null?4:5)
+                if (($profiles[$group]??null)!==$profile
                     || $cat->childElementCount!==4 || self::one($xp,$cat,'cac:TaxScheme')->childElementCount!==1) {
                     throw new RuntimeException('Nepodržana struktura popusta ili troška.');
                 }
-                $target=self::add($out,$charge?'DokumentTrosak':'DokumentPopust');
-                $amount=self::money($xp,$node,$target,$charge?'iznosTrosak':'iznosPopust','cbc:Amount');
-                try {
-                    HrVatAmounts::adjustment($amount,$rate,$category,$charge,$reason,$code);
-                } catch (\InvalidArgumentException $e) {
-                    throw new RuntimeException('Nepodržan popust ili trošak.',0,$e);
+                [, $amount,$reason,$code,$base]=self::adjustmentData($xp,$node,$rate,$category,true);
+                if ($base!==null) {
+                    $adjustmentBases[$group][]=$base;
                 }
+                $target=self::add($out,$charge?'DokumentTrosak':'DokumentPopust');
+                self::money($xp,$node,$target,$charge?'iznosTrosak':'iznosPopust','cbc:Amount');
                 $sum=$charge?$mappedCharges:$mappedAllowances;
                 if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
                     throw new RuntimeException('Zbroj popusta ili troškova prekoračuje profil.');
@@ -390,15 +429,42 @@ final class UblFiscalizationMapper
             } catch (\InvalidArgumentException $e) {
                 throw new RuntimeException('Cijena ili osnovna količina izvan podržanog profila.',0,$e);
             }
-            if ($lineNet!==$expected) {
-                throw new RuntimeException('Nedosljedna cijena stavke.');
-            }
             $item=self::one($xp,$line,'cac:Item');
             $profile=self::taxProfile($xp,self::one($xp,$item,'cac:ClassifiedTaxCategory'));
             [$rate,$category,$hrCode]=$profile;
             $group=$category.':'.$rate;
             if (($profiles[$group]??null)!==$profile) {
                 throw new RuntimeException('Porezna oznaka ili razlog stavke ne odgovara poreznoj skupini.');
+            }
+            $lineNodes=$xp->query('./cac:AllowanceCharge',$line);
+            if ($lineNodes->length>100) {
+                throw new RuntimeException('Previše prilagodbi stavke.');
+            }
+            $mappedAdjustments+=$lineNodes->length;
+            $lineAllowance=0;
+            $lineCharge=0;
+            foreach ($lineNodes as $node) {
+                [$charge,$amount,,,$base]=self::adjustmentData($xp,$node,$rate,$category,false);
+                if ($base!==null && $base!==$expected) {
+                    throw new RuntimeException('Postotna osnovica ne odgovara početnom neto iznosu stavke.');
+                }
+                $sum=$charge?$lineCharge:$lineAllowance;
+                if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
+                    throw new RuntimeException('Zbroj prilagodbi stavke prekoračuje profil.');
+                }
+                if ($charge) {
+                    $lineCharge+=$amount;
+                } else {
+                    $lineAllowance+=$amount;
+                }
+            }
+            try {
+                $expected=HrVatAmounts::adjustedBase($expected,$lineAllowance,$lineCharge);
+            } catch (\InvalidArgumentException $e) {
+                throw new RuntimeException('Neispravna prilagođena cijena stavke.',0,$e);
+            }
+            if ($lineNet!==$expected) {
+                throw new RuntimeException('Nedosljedna cijena stavke.');
             }
             self::add($target,'artiklKategorijaPdv',$category);
             self::add($target,'artiklStopaPdv',(string)$rate);
@@ -422,10 +488,18 @@ final class UblFiscalizationMapper
         if ($xp->query('//cbc:BaseQuantity')->length!==$mappedBaseQuantities) {
             throw new RuntimeException('Nepodržana osnovna količina izvan cijene stavke.');
         }
+        if ($xp->query('//cac:AllowanceCharge')->length!==$mappedAdjustments) {
+            throw new RuntimeException('Nepodržana prilagodba izvan dokumenta ili stavke.');
+        }
         $lineTotal=array_sum($lines);
         foreach ($adjusted as $group=>$entry) {
             if (!isset($lines[$group])) {
                 throw new RuntimeException('Popust ili trošak bez pripadajuće skupine stavke.');
+            }
+            foreach ($adjustmentBases[$group]??[] as $base) {
+                if ($base!==$lines[$group]) {
+                    throw new RuntimeException('Postotna osnovica ne odgovara početnoj osnovici skupine.');
+                }
             }
             try {
                 $lines[$group]=HrVatAmounts::adjustedBase($lines[$group],$entry['allowance']??0,$entry['charge']??0);
