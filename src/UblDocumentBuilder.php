@@ -99,34 +99,16 @@ final class UblDocumentBuilder
     /** Limited foreign buyer identity; GLN is separate from VAT registration. */
     private static function foreignCustomer(DOMElement $root,array $data,string $profile): void
     {
-        $country=$profile==='K'?'SI':'CH';
-        if (($data['country']??null)!==$country || array_key_exists('oib',$data)
+        $country=self::string($data,'country');
+        if (!in_array($country,$profile==='K'?EuropeanVatIdentity::supportedCountries():['CH'],true) || array_key_exists('oib',$data)
             || ($data['endpointScheme']??null)!=='0088') {
             throw new InvalidArgumentException('Neispravna država ili shema identifikacije stranog kupca.');
         }
         $gln=self::string($data,'endpointId');
-        if (!preg_match('/^[0-9]{13}$/D',$gln)) {
-            throw new InvalidArgumentException('GLN mora sadržavati 13 znamenki.');
-        }
-        $sum=0;
-        for ($i=0;$i<12;$i++) {
-            $sum+=(int)$gln[$i]*($i%2===0?1:3);
-        }
-        if ((10-$sum%10)%10!==(int)$gln[12]) {
-            throw new InvalidArgumentException('Neispravna kontrolna znamenka GLN-a.');
-        }
+        EuropeanVatIdentity::assertGln($gln);
         $vat=$data['vatId']??null;
         if ($profile==='K') {
-            if (!is_string($vat) || !preg_match('/^SI[1-9][0-9]{7}$/D',$vat)) {
-                throw new InvalidArgumentException('K profil zahtijeva slovenski PDV identifikator.');
-            }
-            $sum=0;
-            for ($i=0;$i<7;$i++) {
-                $sum+=(int)$vat[$i+2]*(8-$i);
-            }
-            if ((11-$sum%11)%10!==(int)$vat[9] || $vat[9]==='0') {
-                throw new InvalidArgumentException('Neispravna kontrolna znamenka SI PDV identifikatora.');
-            }
+            EuropeanVatIdentity::assertVat($country,$vat);
         } elseif (array_key_exists('vatId',$data)) {
             throw new InvalidArgumentException('Ograničeni G profil ne prihvaća PDV identifikator kupca.');
         }
@@ -210,9 +192,6 @@ final class UblDocumentBuilder
         if (array_key_exists('crossBorder',$data) && (!in_array($crossBorder,['K','G'],true) || $outOfScope)) {
             throw new InvalidArgumentException('Neispravan zasebni prekogranični profil.');
         }
-        if ($crossBorder!==null && (array_key_exists('adjustments',$data) && $data['adjustments']!==[])) {
-            throw new InvalidArgumentException('Prekogranične prilagodbe još nisu podržane.');
-        }
         if ($crossBorder===null && (array_key_exists('deliveryCountry',$data) || array_key_exists('deliveryDate',$data)
             || (is_array($data['customer']??null) && array_intersect(['country','vatId','endpointId','endpointScheme'],array_keys($data['customer']))!==[]))) {
             throw new InvalidArgumentException('Strani identitet zahtijeva izričit prekogranični profil.');
@@ -224,9 +203,8 @@ final class UblDocumentBuilder
             if (!is_array($line) || (($line['vatCategory']??'S')==='O')!==$outOfScope) {
                 throw new InvalidArgumentException('Kategorija O zahtijeva zaseban izričito odabran dokument bez drugih kategorija.');
             }
-            if ($crossBorder!==null && (($line['vatCategory']??null)!==$crossBorder || ($line['vatRate']??null)!==0
-                || (array_key_exists('adjustments',$line) && $line['adjustments']!==[]))) {
-                throw new InvalidArgumentException('Prekogranični dokument zahtijeva jedinstvenu K/G kategoriju bez prilagodbi.');
+            if ($crossBorder!==null && (($line['vatCategory']??null)!==$crossBorder || ($line['vatRate']??null)!==0)) {
+                throw new InvalidArgumentException('Prekogranični dokument zahtijeva jedinstvenu K/G kategoriju i stopu 0.');
             }
             if ($outOfScope && array_key_exists('vatRate',$line)) {
                 throw new InvalidArgumentException('O profil nema stopu PDV-a.');
@@ -258,7 +236,7 @@ final class UblDocumentBuilder
             self::party($root, 'AccountingCustomerParty', $data['customer'],$outOfScope);
         } else {
             self::foreignCustomer($root,$data['customer'],$crossBorder);
-            $country=$crossBorder==='K'?'SI':'CH';
+            $country=$data['customer']['country'];
             $date=self::string($data,'deliveryDate');
             if (($data['deliveryCountry']??null)!==$country || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D',$date,$parts)
                 || !checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1])) {
@@ -321,7 +299,7 @@ final class UblDocumentBuilder
                     throw new InvalidArgumentException('Neispravna prilagodba stavke.');
                 }
                 $amount=self::integer($entry,'amountCents',1,HrVatAmounts::MAX_DOCUMENT_CENTS);
-                HrVatAmounts::adjustment($amount,$rate,$category,$entry['charge'],$entry['reason']??null,$entry['reasonCode']??null,$outOfScope);
+                HrVatAmounts::adjustment($amount,$rate,$category,$entry['charge'],$entry['reason']??null,$entry['reasonCode']??null,$outOfScope,$crossBorder);
                 $points=self::percentage($entry,$initial,$amount);
                 $sum=$entry['charge']?$lineCharge:$lineAllowance;
                 if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
@@ -361,7 +339,7 @@ final class UblDocumentBuilder
             }
             $rate=$outOfScope?0:self::integer($entry,'vatRate',0,25);
             $category=$entry['vatCategory'];
-            HrVatAmounts::adjustment($amount,$rate,$category,$charge,$entry['reason']??null,$entry['reasonCode']??null,$outOfScope);
+            HrVatAmounts::adjustment($amount,$rate,$category,$charge,$entry['reason']??null,$entry['reasonCode']??null,$outOfScope,$crossBorder);
             $group=$category.':'.$rate;
             if (!isset($groups[$group])) {
                 throw new InvalidArgumentException('Popust ili trošak zahtijeva postojeću poreznu skupinu stavke.');

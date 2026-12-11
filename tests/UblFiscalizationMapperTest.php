@@ -410,6 +410,7 @@ final class UblFiscalizationMapperTest extends TestCase
                 $line['vatExemptionReason']=$category==='K'?'Isporuka unutar EU':'Izvoz izvan EU';
             }
             unset($line);
+            $data['adjustments']=[['charge'=>true,'amountCents'=>50,'vatRate'=>0,'vatCategory'=>$category,'reason'=>'Trošak dokumenta']];
             $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
             foreach ([false,true] as $report) {
                 try {

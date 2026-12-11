@@ -575,6 +575,78 @@ final class UblDocumentBuilderTest extends TestCase
         }
     }
 
+    public function testEuropeanVatIdentityAndGlnValidation(): void
+    {
+        $class=\Brendigo\Fiskalizacija\EuropeanVatIdentity::class;
+        self::assertSame(['AT','DE','SI'],$class::supportedCountries());
+        foreach (['AT'=>'ATU12345675','DE'=>'DE123456788','SI'=>'SI12345679'] as $country=>$vat) {
+            $class::assertVat($country,$vat);
+            self::assertTrue(true);
+            $bad=substr($vat,0,-1).((int)substr($vat,-1)+1)%10;
+            foreach ([$bad,strtolower($vat),$vat.' ','HR'.substr($vat,2)] as $invalid) {
+                try {
+                    $class::assertVat($country,$invalid);
+                    self::fail('Neispravan PDV identifikator mora biti odbijen.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertNotSame('',$e->getMessage());
+                }
+            }
+        }
+        $class::assertGln('1234567890128');
+        foreach (['0000000000000','1234567890129','1234567890128 '] as $invalid) {
+            try {
+                $class::assertGln($invalid);
+                self::fail('Neispravan GLN mora biti odbijen.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
+    public function testCrossBorderAdditionalCountriesAndAdjustments(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach (['AT'=>'ATU12345675','DE'=>'DE123456788','SI'=>'SI12345679','CH'=>null] as $country=>$vat) {
+            $category=$country==='CH'?'G':'K';
+            $data=$this->crossBorderData($category);
+            $data['customer']['country']=$country;
+            $data['deliveryCountry']=$country;
+            if ($vat!==null) {
+                $data['customer']['vatId']=$vat;
+            }
+            $data['lines'][0]['adjustments']=[['charge'=>false,'amountCents'=>30,'percent'=>10,'baseCents'=>303,'reason'=>'Popust stavke']];
+            $data['lines'][1]['adjustments']=[['charge'=>true,'amountCents'=>2,'reason'=>'Trošak stavke']];
+            $data['adjustments']=[
+                ['charge'=>false,'amountCents'=>67,'percent'=>10,'baseCents'=>673,'vatRate'=>0,'vatCategory'=>$category,'reason'=>'Popust dokumenta'],
+                ['charge'=>true,'amountCents'=>50,'vatRate'=>0,'vatCategory'=>$category,'reason'=>'Trošak dokumenta'],
+            ];
+            foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+                $doc=new DOMDocument();
+                self::assertTrue($doc->loadXML($xml));
+                $xp=new DOMXPath($doc);
+                $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+                $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+                self::assertSame($country,$xp->evaluate('string(/*/cac:Delivery/cac:DeliveryLocation/cac:Address/cac:Country/cbc:IdentificationCode)'));
+                self::assertSame($vat??'',$xp->evaluate('string(/*/cac:AccountingCustomerParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID)'));
+                self::assertSame(4,$xp->query('//cac:AllowanceCharge')->length);
+                self::assertSame(2,$xp->query('/*/cac:AllowanceCharge/cac:TaxCategory[cbc:ID="'.$category.'" and cbc:Name="HR:'.$category.'"]')->length);
+                self::assertSame('6.73',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:LineExtensionAmount)'));
+                self::assertSame('6.56',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:PayableAmount)'));
+                self::assertSame('0.00',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+            }
+            foreach (['vatCategory'=>'Z','vatRate'=>25,'baseCents'=>674] as $field=>$value) {
+                $invalid=$data;
+                $invalid['adjustments'][0][$field]=$value;
+                try {
+                    $builder->buildInvoice($invalid);
+                    self::fail('Neusklađena prilagodba mora biti odbijena.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertNotSame('',$e->getMessage());
+                }
+            }
+        }
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

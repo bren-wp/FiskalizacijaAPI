@@ -28,3 +28,5 @@ O/HR:O je zaseban UBL-only profil i mapper ga izričito odbija u obje F2 operaci
 Dopuna prema tehničkoj specifikaciji Porezne uprave (dokument 222, odjeljci 3.1.3.10 i 3.1.3.11): za izdavatelja u posebnom slučaju O dokumentnog troška navedeni su EndpointID i PartyIdentification/ID kao alternativni izvori. Za primatelja nije dokumentirana ista zamjena. UBL generator sada uključuje oba identifikatora, ali F2 blokada ostaje i za O dokumente s popustima/troškovima. Potrebna je potvrda službenog mapiranja primatelja i ovlašteni EDUC prihvat, ne samo valjan XSD.
 
 Zasebni ograničeni K/G UBL profili imaju vlastite strane identitete i podatke isporuke. Oba F2 mappera izričito ih odbijaju prije potpisa: pohranjeni F2 ugovori očekuju OIBTip, ne pretvaramo GLN ili strani VAT ID u OIB. Nema potvrde pravne primjenjivosti ili EDUC interoperabilnosti.
+
+K profil proširen je na AT/DE/SI i K/G prilagodbe; mapiranje u oba F2 ugovora ostaje izričito blokirano. GLN i nacionalne kontrolne znamenke ne dokazuju registraciju ili vlasništvo identifikatora.

@@ -32,3 +32,5 @@ Vanjski monotonički PKI protokol i referentni CLI autoritet dostupni su; lokaln
 O identitet: pregledana tehnička specifikacija Porezne uprave, dokument 222, odjeljci 3.1.3.10–11. Alternativa izdavatelja kod O dokumentnog troška postoji; primatelj i eIzvještavanje nisu potvrđeni. O/HR:O prilagodbe ostaju UBL-only. Izvor: https://porezna.gov.hr/fiskalizacija/api/dokumenti/222.
 
 K/G: uvedeni ograničeni UBL profili HR→SI i HR→CH, bez F2 aktivacije; još potrebni drugi nacionalni identiteti, vanjska provjera registracije, dokazi isporuke, prilagodbe i službena semantika F2 identifikacije. O F2 blokada ostaje.
+
+K/G dopuna: K podržava SI/AT/DE, G CH; fiksne i postotne UBL prilagodbe implementirane. Izvanmrežne kontrolne znamenke ne zamjenjuju VIES, dokaz isporuke ni službenu F2 semantiku. Nova verifikacija ovisi o CI-ju.

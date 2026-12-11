@@ -107,10 +107,14 @@ final class HrVatAmounts
         return [$code,$reason];
     }
 
-    /** Positive adjustment in an explicitly supported domestic tax category. */
-    public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null,bool $ublOutOfScope=false): void
+    /** Positive adjustment; UBL-only profiles require explicit context. */
+    public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null,bool $ublOutOfScope=false,?string $ublCrossBorder=null): void
     {
-        if ($ublOutOfScope) {
+        if ($ublCrossBorder!==null) {
+            if ($ublOutOfScope || !in_array($ublCrossBorder,['K','G'],true) || $category!==$ublCrossBorder || $rate!==0) {
+                throw new InvalidArgumentException('Neispravna prekogranična prilagodba.');
+            }
+        } elseif ($ublOutOfScope) {
             if ($category!=='O' || $rate!==0) {
                 throw new InvalidArgumentException('Neispravna prilagodba zasebnog O profila.');
             }
