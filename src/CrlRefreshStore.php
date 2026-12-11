@@ -315,6 +315,22 @@ final class CrlRefreshStore
         });
     }
 
+    /** Explicit recovery policy for an interrupted refresh. Never advance the external floor here. */
+    public function recoverInterruptedRefresh(ApprovedPkiEndpoint $endpoint): void
+    {
+        try {
+            $this->recoverCheckpoint();
+            return;
+        } catch (RuntimeException $e) {
+            if ($this->externalAnchor===null) {
+                throw $e;
+            }
+        }
+        // Only a signed DER matching the existing external floor may restore local state.
+        // If the issuer already replaced that exact snapshot, operator recovery is required.
+        $this->recoverExternal($endpoint->request(null,'application/pkix-crl',16*1024*1024));
+    }
+
     /** Fetch only from an explicitly approved HTTPS source. No soft fail. */
     public function refresh(ApprovedPkiEndpoint $endpoint): array
     {

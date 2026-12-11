@@ -231,6 +231,46 @@ final class CertificateRevocationTest extends TestCase
         self::assertSame('current',$scheduler->tick()['issuer']['state']);
     }
 
+    public function testSchedulerOptInRecoversCheckpointWithoutNetwork(): void
+    {
+        $cache=$this->dir.'/cache'; $floor=$this->dir.'/floor';
+        mkdir($cache,0700); mkdir($floor,0700);
+        $store=new \Brendigo\Fiskalizacija\CrlRefreshStore($cache,'/usr/bin/openssl',file_get_contents($this->dir.'/root.pem'),$floor);
+        $old=file_get_contents($this->dir.'/current.crl.der');
+        $new=file_get_contents($this->dir.'/newer.crl.der');
+        $store->enrollCheckpoint($old);
+        $store->accept($new);
+        file_put_contents($cache.'/current.der',$old);
+        $sources=['issuer'=>['store'=>$store,'endpoint'=>new \Brendigo\Fiskalizacija\ApprovedPkiEndpoint('https://pki.example.com/list.crl','8.8.8.8')]];
+        self::assertSame(['state'=>'failed'],(new \Brendigo\Fiskalizacija\PkiRefreshScheduler($sources,60))->tick()['issuer']);
+        self::assertSame($old,file_get_contents($cache.'/current.der'));
+        $result=(new \Brendigo\Fiskalizacija\PkiRefreshScheduler($sources,60,true))->tick()['issuer'];
+        self::assertSame('current',$result['state']);
+        self::assertTrue($result['recovered']);
+        self::assertSame($new,file_get_contents($cache.'/current.der'));
+        self::assertSame($new,file_get_contents($floor.'/current.der'));
+        file_put_contents($floor.'/current.der',$old);
+        self::assertSame(['state'=>'failed'],(new \Brendigo\Fiskalizacija\PkiRefreshScheduler($sources,60,true))->tick()['issuer']);
+        self::assertSame($new,file_get_contents($cache.'/current.der'));
+        unlink($floor.'/current.der');
+        self::assertSame(['state'=>'failed'],(new \Brendigo\Fiskalizacija\PkiRefreshScheduler($sources,60,true))->tick()['issuer']);
+        self::assertFileDoesNotExist($floor.'/current.der');
+    }
+
+    public function testAnchorProtocolRejectsOversizedAndNonObjectInput(): void
+    {
+        $data=['version'=>1,'stream'=>'issuer'];
+        self::assertSame($data,\Brendigo\Fiskalizacija\PkiAnchorProtocol::decode(\Brendigo\Fiskalizacija\PkiAnchorProtocol::json($data)));
+        foreach (['[]','[1,2]','null','"text"','{',str_repeat(' ',8192).'{"version":1}'] as $bad) {
+            try {
+                \Brendigo\Fiskalizacija\PkiAnchorProtocol::decode($bad);
+                self::fail('Neispravan PKI protokol mora biti odbijen.');
+            } catch (RuntimeException $e) {
+                self::assertSame('Neispravan PKI protokol.',$e->getMessage());
+            }
+        }
+    }
+
     public function testLivePolicyRejectsUnconfiguredCertificateBeforeNetwork(): void
     {
         $store=$this->store();
