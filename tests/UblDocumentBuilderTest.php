@@ -410,6 +410,12 @@ final class UblDocumentBuilderTest extends TestCase
             $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
             self::assertSame(0,$xp->query('//cac:PartyTaxScheme | //cbc:Percent')->length);
             self::assertSame(2,$xp->query('//cac:PartyLegalEntity/cbc:CompanyID')->length);
+            foreach ($xp->query('/*/cac:AccountingSupplierParty/cac:Party | /*/cac:AccountingCustomerParty/cac:Party') as $party) {
+                $endpoint=$xp->evaluate('string(cbc:EndpointID)',$party);
+                self::assertSame($endpoint,$xp->evaluate('string(cac:PartyIdentification/cbc:ID)',$party));
+                self::assertSame($endpoint,$xp->evaluate('string(cac:PartyLegalEntity/cbc:CompanyID)',$party));
+                self::assertSame('9934',$xp->evaluate('string(cac:PartyIdentification/cbc:ID/@schemeID)',$party));
+            }
             self::assertSame(1,$xp->query('/*/cac:TaxTotal/cac:TaxSubtotal')->length);
             self::assertSame('O',$xp->evaluate('string(/*/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID)'));
             self::assertSame('HR:O',$xp->evaluate('string(/*/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Name)'));
@@ -440,8 +446,12 @@ final class UblDocumentBuilderTest extends TestCase
         $wrongCode=$data;
         $wrongCode['lines'][0]['vatExemptionReasonCode']='VATEX-EU-AE';
         $adjusted=$data;
-        $adjusted['lines'][0]['adjustments']=[['charge'=>false,'amountCents'=>1,'reason'=>'Popust']];
-        foreach ([$mixed,$rated,$implicit,$wrongCode,$adjusted] as $invalid) {
+        $adjusted['lines'][0]['adjustments']=[['charge'=>false,'amountCents'=>304,'reason'=>'Popust']];
+        $ratedAdjustment=$data;
+        $ratedAdjustment['adjustments']=[['charge'=>false,'amountCents'=>1,'vatRate'=>0,'vatCategory'=>'O','reason'=>'Popust']];
+        $mixedAdjustment=$data;
+        $mixedAdjustment['adjustments']=[['charge'=>false,'amountCents'=>1,'vatCategory'=>'Z','reason'=>'Popust']];
+        foreach ([$mixed,$rated,$implicit,$wrongCode,$adjusted,$ratedAdjustment,$mixedAdjustment] as $invalid) {
             try {
                 $builder->buildInvoice($invalid);
                 self::fail('Nepodržan O profil mora biti odbijen.');
@@ -449,6 +459,44 @@ final class UblDocumentBuilderTest extends TestCase
                 self::assertNotSame('',$e->getMessage());
             }
         }
+    }
+
+    public function testOutOfScopeFixedAndPercentageAdjustmentsStayOutsideVat(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $data['outOfScope']=true;
+        foreach ($data['lines'] as &$line) {
+            unset($line['vatRate']);
+            $line['vatCategory']='O';
+            $line['vatExemptionReasonCode']='VATEX-EU-O';
+            $line['vatExemptionReason']='Nije predmet PDV-a';
+        }
+        unset($line);
+        $data['lines'][0]['adjustments']=[['charge'=>false,'amountCents'=>30,'percent'=>10,'baseCents'=>303,'reason'=>'Popust stavke']];
+        $data['lines'][1]['adjustments']=[['charge'=>true,'amountCents'=>2,'reason'=>'Trošak stavke']];
+        $data['adjustments']=[
+            ['charge'=>false,'amountCents'=>67,'percent'=>10,'baseCents'=>673,'vatCategory'=>'O','reason'=>'Popust dokumenta'],
+            ['charge'=>true,'amountCents'=>50,'vatCategory'=>'O','reason'=>'Trošak dokumenta'],
+        ];
+        foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            self::assertSame(0,$xp->query('//cbc:Percent | //cac:PartyTaxScheme')->length);
+            self::assertSame(4,$xp->query('//cac:AllowanceCharge')->length);
+            self::assertSame(2,$xp->query('/*/cac:AllowanceCharge/cac:TaxCategory[cbc:ID="O" and cbc:Name="HR:O" and cbc:TaxExemptionReasonCode="VATEX-EU-O"]')->length);
+            foreach (['LineExtensionAmount'=>'6.73','AllowanceTotalAmount'=>'0.67','ChargeTotalAmount'=>'0.50','TaxExclusiveAmount'=>'6.56','PayableAmount'=>'6.56'] as $name=>$value) {
+                self::assertSame($value,$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:'.$name.')'));
+            }
+            self::assertSame('6.56',$xp->evaluate('string(/*/cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount)'));
+            self::assertSame('0.00',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+        }
+        $data['adjustments'][0]['baseCents']=674;
+        $this->expectException(InvalidArgumentException::class);
+        $builder->buildInvoice($data);
     }
 
     public function testUnsupportedVatRateRejected(): void

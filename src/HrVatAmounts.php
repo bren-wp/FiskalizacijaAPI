@@ -92,9 +92,15 @@ final class HrVatAmounts
     }
 
     /** Positive adjustment in an explicitly supported domestic tax category. */
-    public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null): void
+    public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null,bool $ublOutOfScope=false): void
     {
-        self::category($rate,$category);
+        if ($ublOutOfScope) {
+            if ($category!=='O' || $rate!==0) {
+                throw new InvalidArgumentException('Neispravna prilagodba zasebnog O profila.');
+            }
+        } else {
+            self::category($rate,$category);
+        }
         if ($amount<1 || $amount>self::MAX_DOCUMENT_CENTS
             || !is_string($reason) || trim($reason)==='' || trim($reason)!==$reason || strlen($reason)>4096
             || preg_match('/\A[\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]{1,1024}\z/uD',$reason)!==1

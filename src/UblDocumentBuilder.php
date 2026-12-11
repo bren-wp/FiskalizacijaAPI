@@ -74,6 +74,10 @@ final class UblDocumentBuilder
             throw new InvalidArgumentException('OIB mora imati 11 znamenki.');
         }
         self::add($party, 'cbc', 'EndpointID', $oib, ['schemeID'=>'9934']);
+        if ($outOfScope) {
+            // The official special-case seller identification uses EndpointID or PartyIdentification.
+            self::add(self::add($party,'cac','PartyIdentification'),'cbc','ID',$oib,['schemeID'=>'9934']);
+        }
         $address = self::add($party, 'cac', 'PostalAddress');
         self::add($address, 'cbc', 'StreetName', self::string($data, 'street'));
         self::add($address, 'cbc', 'CityName', self::string($data, 'city'));
@@ -153,15 +157,12 @@ final class UblDocumentBuilder
         if (!is_bool($outOfScope)) {
             throw new InvalidArgumentException('outOfScope mora biti logička vrijednost.');
         }
-        if ($outOfScope && array_key_exists('adjustments',$data) && $data['adjustments']!==[]) {
-            throw new InvalidArgumentException('Dokumentne prilagodbe O profila još nisu podržane.');
-        }
         foreach ($lines as $line) {
             if (!is_array($line) || (($line['vatCategory']??'S')==='O')!==$outOfScope) {
                 throw new InvalidArgumentException('Kategorija O zahtijeva zaseban izričito odabran dokument bez drugih kategorija.');
             }
-            if ($outOfScope && (array_key_exists('vatRate',$line) || (array_key_exists('adjustments',$line) && $line['adjustments']!==[]))) {
-                throw new InvalidArgumentException('O profil nema stopu PDV-a; stavkovne prilagodbe još nisu podržane.');
+            if ($outOfScope && array_key_exists('vatRate',$line)) {
+                throw new InvalidArgumentException('O profil nema stopu PDV-a.');
             }
         }
         $type = $credit ? 'CreditNote' : 'Invoice';
@@ -237,7 +238,7 @@ final class UblDocumentBuilder
                     throw new InvalidArgumentException('Neispravna prilagodba stavke.');
                 }
                 $amount=self::integer($entry,'amountCents',1,HrVatAmounts::MAX_DOCUMENT_CENTS);
-                HrVatAmounts::adjustment($amount,$rate,$category,$entry['charge'],$entry['reason']??null,$entry['reasonCode']??null);
+                HrVatAmounts::adjustment($amount,$rate,$category,$entry['charge'],$entry['reason']??null,$entry['reasonCode']??null,$outOfScope);
                 $points=self::percentage($entry,$initial,$amount);
                 $sum=$entry['charge']?$lineCharge:$lineAllowance;
                 if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
@@ -272,9 +273,12 @@ final class UblDocumentBuilder
             }
             $charge=$entry['charge'];
             $amount=self::integer($entry,'amountCents',1,HrVatAmounts::MAX_DOCUMENT_CENTS);
-            $rate=self::integer($entry,'vatRate',0,25);
+            if ($outOfScope && array_key_exists('vatRate',$entry)) {
+                throw new InvalidArgumentException('Dokumentna O prilagodba nema stopu PDV-a.');
+            }
+            $rate=$outOfScope?0:self::integer($entry,'vatRate',0,25);
             $category=$entry['vatCategory'];
-            HrVatAmounts::adjustment($amount,$rate,$category,$charge,$entry['reason']??null,$entry['reasonCode']??null);
+            HrVatAmounts::adjustment($amount,$rate,$category,$charge,$entry['reason']??null,$entry['reasonCode']??null,$outOfScope);
             $group=$category.':'.$rate;
             if (!isset($groups[$group])) {
                 throw new InvalidArgumentException('Popust ili trošak zahtijeva postojeću poreznu skupinu stavke.');

@@ -364,6 +364,7 @@ final class UblFiscalizationMapperTest extends TestCase
             $line['vatExemptionReason']='Nije predmet PDV-a';
         }
         unset($line);
+        $data['adjustments']=[['charge'=>true,'amountCents'=>50,'vatCategory'=>'O','reason'=>'Trošak dokumenta']];
         $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
         $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
         $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
