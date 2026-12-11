@@ -9,7 +9,7 @@ Ovaj zapis dokumentira ograničenu reviziju sigurnosnih granica AMS, PKI i trans
 | PKI | Lokalna provjera CRL lanca obvezna u F2 mrežnom transportu. Preostaju automatsko osvježavanje, anti-rollback CRL, OCSP, stvarni CIS i klijentski lanci, F1 obvezna provjera. |
 | Dnevnik | AES-GCM i fsync, offline rotacija; zadržati sve radnike zaustavljene pri migraciji. Brisanje ili vraćanje cijelog dnevnika ne detektira se pouzdano. |
 | XAdES | Ograničeni RSA profil; potrebna neovisna ETSI interoperabilnost i provjera stvarnog CIS odgovora. |
-| PDV | Ograničeni domaći EUR/S profil; ostali porezni profili nisu potvrđeni. |
+| PDV | Ograničeni domaći EUR/S/Z/E/AE profil s prilagodbama; O je UBL-only i nije dopušten u F2 mapperu. K/G, posebni HR režimi, puna EN16931 sukladnost i stvarni EDUC prihvat nisu potvrđeni. |
 
 ## Fizički power-loss prihvat
 
@@ -28,3 +28,15 @@ F1/F2 potpisano mrežno slanje sada zahtijeva aktualni CRL lanac i OCSP s nonceo
 Neovisna kontrolna CRL pohrana detektira rollback cachea, uz zaseban backup lifecycle. Istodobni rollback oba direktorija detektira se samo uz konfigurirano neovisno vanjsko sidro. Obvezna stroga TLS politika provjerava CRL cijelog lanca i stapled OCSP u handshaku za F1/F2/MPS. Službeni serveri i EV svojstvo nisu verificirani, stoga se ne označava potpun TLS/AS4 prihvat.
 
 Vanjski monotonički PKI protokol i referentni CLI autoritet dostupni su; lokalni procesni testovi ne zamjenjuju izdvojeni produkcijski host. F1/F2/MPS sada zahtijevaju TLS opoziv tijekom handshaka. EV TLS, potpuna AS4 razmjena, porezni/UBL profili, eReporting, ETSI, stvarni EDUC, fizički power-loss i potpuni audit ostaju blokade. Službeni responderi bez staplinga bit će blokirani; nije dokazana njihova kompatibilnost. Ne objavljivati stabilno izdanje prije verifikacije.
+
+O identitet: pregledana tehnička specifikacija Porezne uprave, dokument 222, odjeljci 3.1.3.10–11. Alternativa izdavatelja kod O dokumentnog troška postoji; primatelj i eIzvještavanje nisu potvrđeni. O/HR:O prilagodbe ostaju UBL-only. Izvor: https://porezna.gov.hr/fiskalizacija/api/dokumenti/222.
+
+K/G: uvedeni ograničeni UBL profili HR→SI i HR→CH, bez F2 aktivacije; još potrebni drugi nacionalni identiteti, vanjska provjera registracije, dokazi isporuke, prilagodbe i službena semantika F2 identifikacije. O F2 blokada ostaje.
+
+K/G dopuna: K podržava SI/AT/DE, G CH; fiksne i postotne UBL prilagodbe implementirane. Izvanmrežne kontrolne znamenke ne zamjenjuju VIES, dokaz isporuke ni službenu F2 semantiku. Nova verifikacija ovisi o CI-ju.
+
+VIES: sintaktički katalog 27 EU + XI prefiksa i eksplicitni HTTPS checkVat klijent implementirani; lokalni parser testovi ne dokazuju stvarnu registraciju niti interoperabilnost. Službeni WSDL nije preuzet, stvarna autorizirana provjera i checkVatApprox potvrda konzultacije preostaju. K UBL podržane države ostaju AT/DE/SI. O/K/G F2 blokada ostaje.
+
+VIES nastavak: proširena lokalna kontrolna znamenka za 10 K država i ograničeni checkVatApprox s identifikatorom konzultacije. Službeni WSDL i ovlaštena live interoperabilnost ostaju blokade; nema automatskog F2 slanja. Potpuna nacionalna pokrivenost i svi posebni režimi ostaju nepotvrđeni.
+
+VAT nastavak: 16 stranih K odredišta (dodani GR/HU/IT/LT/SE/SK) i zasebna lokalna HR provjera, zajednički OIB checksum prije UBL generiranja, F2 mapiranja i eIzvještavanja. Čeka novi CI. Preostali nacionalni algoritmi i posebne varijante, službeni VIES WSDL/live provjera, O/K/G F2 mapiranje, posebni HR režimi i EDUC ostaju blokade.

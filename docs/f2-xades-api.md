@@ -60,3 +60,8 @@ Za mrežno slanje obvezna je [lokalna CRL politika](certificate-revocation-api.m
 Od ovog ciklusa samo statična CRL politika nije dovoljna za mrežno slanje. Konfigurirajte [LivePkiPolicy i periodično osvježavanje](certificate-revocation-api.md) za klijentske i CIS certifikate. Stvarni mrežni PKI/EDUC prihvat nije potvrđen.
 
 TLS politika opoziva obvezna je kao sedmi argument mrežnog F2 klijenta. Offline priprema i verifikacija ne zahtijevaju mrežni TLS.
+
+
+### Lokalna validacija eIzvještavanja prije potpisa
+
+Strukturirani builder provjerava cijeli paket prije izrade XML čvorova i potpisa: ispravan UTF-8 i dopuštene XML 1.0 znakove, kalendarski valjan datum u formatu YYYY-MM-DD, datum izdavanja od 2026-01-01 do 2100-01-01 te gornju granicu 2100-01-01 za naplatu i odbijanje. Prema lokalno pohranjenoj eIzvjestavanjeSchema.xsd, šifre načina plaćanja su T/O/Z, a vrste razloga odbijanja N/U/O. Broj dokumenta ograničen je na 100 Unicode znakova, razlog odbijanja na 1024; OIB kontrolna znamenka i postojeći nenegativni decimalni profil ostaju obvezni. Konačna XSD i XAdES provjera ostaje obvezna. Ne uvodi se nova pretpostavka o poslovnim rokovima, kronologiji događaja ni pravnoj dopuštenosti pojedine transakcije. Potvrda stvarnog EDUC prihvata ostaje zaseban uvjet.

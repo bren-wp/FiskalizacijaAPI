@@ -9,7 +9,7 @@ use RuntimeException;
 final class PkiRefreshScheduler
 {
     /** @param array<string,array{store:CrlRefreshStore,endpoint:ApprovedPkiEndpoint}> $sources */
-    public function __construct(private array $sources,private int $leadSeconds=3600)
+    public function __construct(private array $sources,private int $leadSeconds=3600,private bool $recoverInterrupted=false)
     {
         if (count($sources)<1 || count($sources)>16 || $leadSeconds<60 || $leadSeconds>86400) {
             throw new RuntimeException('Neispravan PKI raspored.');
@@ -28,7 +28,17 @@ final class PkiRefreshScheduler
         $result=[];
         foreach ($this->sources as $name=>$source) {
             try {
-                $meta=$source['store']->currentMetadata();
+                $recovered=false;
+                try {
+                    $meta=$source['store']->currentMetadata();
+                } catch (RuntimeException $e) {
+                    if (!$this->recoverInterrupted) {
+                        throw $e;
+                    }
+                    $source['store']->recoverInterruptedRefresh($source['endpoint']);
+                    $meta=$source['store']->currentMetadata();
+                    $recovered=true;
+                }
                 if ($meta===null || $meta['from']>time()+60 || $meta['until']<=time()+$this->leadSeconds) {
                     $meta=$source['store']->refresh($source['endpoint']);
                     $state='refreshed';
@@ -37,6 +47,7 @@ final class PkiRefreshScheduler
                 }
                 $source['store']->currentPem();
                 $result[$name]=['state'=>$state,'nextUpdate'=>$meta['until'],'number'=>$meta['number']];
+                if ($recovered) { $result[$name]['recovered']=true; }
             } catch (RuntimeException $e) {
                 $result[$name]=['state'=>'failed'];
             }

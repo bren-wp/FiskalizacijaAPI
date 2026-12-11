@@ -44,8 +44,11 @@ final class PkiAnchorProtocol
 
     public static function decode(string $bytes): array
     {
+        if (strlen($bytes)>8192) {
+            throw new RuntimeException('Neispravan PKI protokol.');
+        }
         $value=json_decode($bytes,true,8);
-        if (strlen($bytes)>8192 || !is_array($value)) {
+        if (!is_array($value) || array_is_list($value)) {
             throw new RuntimeException('Neispravan PKI protokol.');
         }
         return $value;
