@@ -175,13 +175,59 @@ final class UblDocumentBuilder
             $groups[$group]=['meta'=>$meta,'base'=>($groups[$group]['base']??0)+$total];
             $calculated[] = [$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli];
         }
+        $adjustments=array_key_exists('adjustments',$data)?$data['adjustments']:[];
+        if (!is_array($adjustments) || !array_is_list($adjustments) || count($adjustments)>1000) {
+            throw new InvalidArgumentException('Neispravna lista popusta i troškova.');
+        }
+        $allowances=0;
+        $charges=0;
+        $adjusted=[];
+        foreach ($adjustments as $entry) {
+            if (!is_array($entry) || array_diff(array_keys($entry),['charge','amountCents','vatRate','vatCategory','reason','reasonCode'])!==[]
+                || !is_bool($entry['charge']??null) || !is_string($entry['vatCategory']??null)) {
+                throw new InvalidArgumentException('Neispravna struktura popusta ili troška.');
+            }
+            $charge=$entry['charge'];
+            $amount=self::integer($entry,'amountCents',1,HrVatAmounts::MAX_DOCUMENT_CENTS);
+            $rate=self::integer($entry,'vatRate',0,25);
+            $category=$entry['vatCategory'];
+            HrVatAmounts::adjustment($amount,$rate,$category,$charge,$entry['reason']??null,$entry['reasonCode']??null);
+            $group=$category.':'.$rate;
+            if (!isset($groups[$group])) {
+                throw new InvalidArgumentException('Popust ili trošak zahtijeva postojeću poreznu skupinu stavke.');
+            }
+            $bucket=$charge?'charge':'allowance';
+            $prior=$adjusted[$group][$bucket]??0;
+            $sum=$charge?$charges:$allowances;
+            if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
+                throw new InvalidArgumentException('Zbroj popusta ili troškova prekoračuje profil.');
+            }
+            $adjusted[$group][$bucket]=$prior+$amount;
+            if ($charge) {
+                $charges+=$amount;
+            } else {
+                $allowances+=$amount;
+            }
+            $node=self::add($root,'cac','AllowanceCharge');
+            self::add($node,'cbc','ChargeIndicator',$charge?'true':'false');
+            if (isset($entry['reasonCode'])) {
+                self::add($node,'cbc','AllowanceChargeReasonCode',$entry['reasonCode']);
+            }
+            self::add($node,'cbc','AllowanceChargeReason',$entry['reason']);
+            self::amount($node,'Amount',$amount);
+            self::category($node,'TaxCategory',$rate,$category,null,null);
+        }
+        foreach ($adjusted as $group=>$entry) {
+            $groups[$group]['base']=HrVatAmounts::adjustedBase($groups[$group]['base'],$entry['allowance']??0,$entry['charge']??0);
+        }
+        $exclusive=HrVatAmounts::adjustedBase($net,$allowances,$charges);
         $taxTotal = 0;
         $taxes = [];
         foreach ($groups as $group=>$entry) {
             $taxes[$group]=HrVatAmounts::vatCents($entry['base'],$entry['meta'][0]);
             $taxTotal+=$taxes[$group];
         }
-        if ($taxTotal>HrVatAmounts::MAX_DOCUMENT_CENTS-$net) {
+        if ($taxTotal>HrVatAmounts::MAX_DOCUMENT_CENTS-$exclusive) {
             throw new InvalidArgumentException('Bruto iznos dokumenta prekoračuje podržani profil.');
         }
         // HR-BR-26 requires an HR VAT breakdown for exempt supplies.
@@ -209,9 +255,15 @@ final class UblDocumentBuilder
         }
         $monetary = self::add($root, 'cac', 'LegalMonetaryTotal');
         self::amount($monetary, 'LineExtensionAmount', $net);
-        self::amount($monetary, 'TaxExclusiveAmount', $net);
-        self::amount($monetary, 'TaxInclusiveAmount', $net+$taxTotal);
-        self::amount($monetary, 'PayableAmount', $net+$taxTotal);
+        self::amount($monetary, 'TaxExclusiveAmount', $exclusive);
+        self::amount($monetary, 'TaxInclusiveAmount', $exclusive+$taxTotal);
+        if ($allowances>0) {
+            self::amount($monetary,'AllowanceTotalAmount',$allowances);
+        }
+        if ($charges>0) {
+            self::amount($monetary,'ChargeTotalAmount',$charges);
+        }
+        self::amount($monetary, 'PayableAmount', $exclusive+$taxTotal);
         foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total,$category,$code,$reason,$baseMilli]) {
             $node = self::add($root, 'cac', $type.'Line');
             self::add($node, 'cbc', 'ID', (string)($i+1));

@@ -223,7 +223,7 @@ final class UblFiscalizationMapper
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')
             || self::value($xp,$root,'cbc:DocumentCurrencyCode') !== 'EUR'
-            || $xp->query('//cac:AllowanceCharge | //cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode')->length !== 0) {
+            || $xp->query('//cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode')->length !== 0) {
             throw new RuntimeException('UBL sadrži nepodržanu poreznu ili novčanu konstrukciju.');
         }
         self::fields($xp,$root,$out,['brojDokumenta'=>'cbc:ID','datumIzdavanja'=>'cbc:IssueDate','vrstaDokumenta'=>'cbc:'.$type.'TypeCode',($report?'valutaRacuna':'valutaERacuna')=>'cbc:DocumentCurrencyCode']);
@@ -253,12 +253,18 @@ final class UblFiscalizationMapper
         $tax=self::one($xp,$root,'cac:TaxTotal');
         $target=self::add($out,'DokumentUkupanIznos');
         $net=self::money($xp,$total,$target,'neto','cbc:LineExtensionAmount');
+        $allowances=$xp->query('./cbc:AllowanceTotalAmount',$total)->length===0?0:self::money($xp,$total,$target,'popust','cbc:AllowanceTotalAmount');
+        $charges=$xp->query('./cbc:ChargeTotalAmount',$total)->length===0?0:self::money($xp,$total,$target,'trosak','cbc:ChargeTotalAmount');
         $exclusive=self::money($xp,$total,$target,'iznosBezPdv','cbc:TaxExclusiveAmount');
         $vat=self::money($xp,$tax,$target,'pdv','cbc:TaxAmount');
         $gross=self::money($xp,$total,$target,'iznosSPdv','cbc:TaxInclusiveAmount');
         $payable=self::money($xp,$total,$target,'iznosKojiDospijevaZaPlacanje','cbc:PayableAmount');
-        if ($net!==$exclusive || $gross!==$net+$vat || $payable!==$gross
-            || $xp->query('./cbc:AllowanceTotalAmount | ./cbc:ChargeTotalAmount',$total)->length!==0) {
+        try {
+            $expectedExclusive=HrVatAmounts::adjustedBase($net,$allowances,$charges);
+        } catch (\InvalidArgumentException $e) {
+            throw new RuntimeException('Nedosljedni ukupni iznosi.',0,$e);
+        }
+        if ($exclusive!==$expectedExclusive || $gross!==$exclusive+$vat || $payable!==$gross) {
             throw new RuntimeException('Nedosljedni ukupni iznosi.');
         }
         $groups=[];
@@ -290,6 +296,66 @@ final class UblFiscalizationMapper
             $sumTax+=$amount;
         }
         self::verifyHrBreakdown($xp,$root,$groups,$profiles,$vat);
+        $adjustmentNodes=$xp->query('./cac:AllowanceCharge',$root);
+        if ($xp->query('//cac:AllowanceCharge')->length!==$adjustmentNodes->length || $adjustmentNodes->length>1000) {
+            throw new RuntimeException('Podržani su samo popusti i troškovi na razini dokumenta.');
+        }
+        $adjusted=[];
+        $mappedAllowances=0;
+        $mappedCharges=0;
+        // F2 XSD requires all discounts before all charges, irrespective of UBL order.
+        foreach ([false,true] as $charge) {
+            foreach ($adjustmentNodes as $node) {
+                $indicator=self::value($xp,$node,'cbc:ChargeIndicator');
+                if (!in_array($indicator,['false','0','true','1'],true)) {
+                    throw new RuntimeException('Neispravan indikator troška.');
+                }
+                if (in_array($indicator,['true','1'],true)!==$charge) {
+                    continue;
+                }
+                $code=$xp->query('./cbc:AllowanceChargeReasonCode',$node)->length===0?null:self::value($xp,$node,'cbc:AllowanceChargeReasonCode');
+                $reason=self::value($xp,$node,'cbc:AllowanceChargeReason');
+                $cat=self::one($xp,$node,'cac:TaxCategory');
+                $profile=self::taxProfile($xp,$cat);
+                [$rate,$category,$hrCode]=$profile;
+                $group=$category.':'.$rate;
+                if (($profiles[$group]??null)!==$profile || $node->childElementCount!==($code===null?4:5)
+                    || $cat->childElementCount!==4 || self::one($xp,$cat,'cac:TaxScheme')->childElementCount!==1) {
+                    throw new RuntimeException('Nepodržana struktura popusta ili troška.');
+                }
+                $target=self::add($out,$charge?'DokumentTrosak':'DokumentPopust');
+                $amount=self::money($xp,$node,$target,$charge?'iznosTrosak':'iznosPopust','cbc:Amount');
+                try {
+                    HrVatAmounts::adjustment($amount,$rate,$category,$charge,$reason,$code);
+                } catch (\InvalidArgumentException $e) {
+                    throw new RuntimeException('Nepodržan popust ili trošak.',0,$e);
+                }
+                $sum=$charge?$mappedCharges:$mappedAllowances;
+                if ($amount>HrVatAmounts::MAX_DOCUMENT_CENTS-$sum) {
+                    throw new RuntimeException('Zbroj popusta ili troškova prekoračuje profil.');
+                }
+                $bucket=$charge?'charge':'allowance';
+                $adjusted[$group][$bucket]=($adjusted[$group][$bucket]??0)+$amount;
+                self::add($target,'kategorijaPdv',$category);
+                if ($charge) {
+                    self::add($target,'hrOznakaPorezneKategorije',$hrCode);
+                    $mappedCharges+=$amount;
+                } else {
+                    $mappedAllowances+=$amount;
+                }
+                self::add($target,'stopaPdv',(string)$rate);
+                if (!$charge) {
+                    self::add($target,'tekstRazlogaPopusta',$reason);
+                    if ($code!==null) {
+                        self::add($target,'razlogPopusta',$code);
+                    }
+                }
+                // The original UBL retains the commercial charge reason; F2 has no corresponding field.
+            }
+        }
+        if ($mappedAllowances!==$allowances || $mappedCharges!==$charges) {
+            throw new RuntimeException('Zbroj popusta ili troškova ne odgovara dokumentu.');
+        }
         $lines=[];
         $mappedBaseQuantities=0;
         foreach ($xp->query('./cac:'.$type.'Line',$root) as $line) {
@@ -346,19 +412,30 @@ final class UblFiscalizationMapper
             $class=self::add($target,'ArtiklIdentifikatorKlasifikacija');
             self::add($class,'identifikatorKlasifikacije',$code->textContent);
             self::add($class,'identifikatorSheme','CG');
-            // Bound the running group total by the already authenticated monetary profile.
+            // The final group base may be smaller than its line total due to discounts.
             $prior=$lines[$group]??0;
-            if (!isset($groups[$group]) || $lineNet>$groups[$group]-$prior) {
-                throw new RuntimeException('Stavke prekoračuju poreznu osnovicu skupine.');
+            if (!isset($groups[$group]) || $lineNet>HrVatAmounts::MAX_DOCUMENT_CENTS-$prior) {
+                throw new RuntimeException('Stavke prekoračuju podržani profil skupine.');
             }
             $lines[$group]=$prior+$lineNet;
         }
         if ($xp->query('//cbc:BaseQuantity')->length!==$mappedBaseQuantities) {
             throw new RuntimeException('Nepodržana osnovna količina izvan cijene stavke.');
         }
+        $lineTotal=array_sum($lines);
+        foreach ($adjusted as $group=>$entry) {
+            if (!isset($lines[$group])) {
+                throw new RuntimeException('Popust ili trošak bez pripadajuće skupine stavke.');
+            }
+            try {
+                $lines[$group]=HrVatAmounts::adjustedBase($lines[$group],$entry['allowance']??0,$entry['charge']??0);
+            } catch (\InvalidArgumentException $e) {
+                throw new RuntimeException('Neispravna prilagođena porezna osnovica.',0,$e);
+            }
+        }
         ksort($lines);
         ksort($groups);
-        if ($lines!==$groups || array_sum($lines)!==$net || $sumTax!==$vat) {
+        if ($lines!==$groups || $lineTotal!==$net || $sumTax!==$vat) {
             throw new RuntimeException('Stavke i porezne skupine nisu usklađene.');
         }
         self::add($out,'indikatorKopije',$copy?'true':'false');

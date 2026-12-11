@@ -259,6 +259,49 @@ final class UblDocumentBuilderTest extends TestCase
         }
     }
 
+    public function testDocumentAllowanceAndChargeAdjustSeparateVatBases(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $data['adjustments']=[
+            ['charge'=>true,'amountCents'=>50,'vatRate'=>13,'vatCategory'=>'S','reason'=>'Trošak obrade'],
+            ['charge'=>false,'amountCents'=>100,'vatRate'=>25,'vatCategory'=>'S','reason'=>'Popust','reasonCode'=>'95'],
+        ];
+        foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            $p='/*/cac:LegalMonetaryTotal/';
+            foreach (['LineExtensionAmount'=>'7.01','TaxExclusiveAmount'=>'6.51','AllowanceTotalAmount'=>'1.00','ChargeTotalAmount'=>'0.50','PayableAmount'=>'7.60'] as $name=>$value) {
+                self::assertSame($value,$xp->evaluate('string('.$p.'cbc:'.$name.')'));
+            }
+            self::assertSame('1.09',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+            self::assertSame('2.03',$xp->evaluate('string(/*/cac:TaxTotal/cac:TaxSubtotal[cac:TaxCategory/cbc:Percent="25"]/cbc:TaxableAmount)'));
+            self::assertSame('4.48',$xp->evaluate('string(/*/cac:TaxTotal/cac:TaxSubtotal[cac:TaxCategory/cbc:Percent="13"]/cbc:TaxableAmount)'));
+        }
+    }
+
+    public function testDocumentAdjustmentRejectsUnsupportedOrExcessiveAmounts(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $base=['charge'=>false,'amountCents'=>100,'vatRate'=>25,'vatCategory'=>'S','reason'=>'Popust'];
+        foreach ([
+            ['amountCents'=>304],['amountCents'=>0],['amountCents'=>1.5],['vatRate'=>5],
+            ['vatRate'=>0,'vatCategory'=>'E'],['reason'=>''],['reasonCode'=>'999'],['percent'=>10],
+        ] as $changes) {
+            $data=$this->data();
+            $data['adjustments']=[array_replace($base,$changes)];
+            try {
+                $builder->buildInvoice($data);
+                self::fail('Nepodržan popust mora biti odbijen.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

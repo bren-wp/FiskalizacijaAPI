@@ -11,7 +11,7 @@ Ulazna polja:
 - Odobrenje: originalId, originalDate.
 - lines: lista stavki, svaka s name, quantity, unitPriceCents, vatRate, unitCode i kpd. Opcionalni vatCategory zadano je S; za kategoriju Z obvezno je vatCategory='Z' i vatRate=0.
 
-Ovo nije opći EN16931 generator: nema predujmova, drugih poreznih kategorija, popusta, troškova, posebnih poreznih režima, količina iznad tri decimale, drugih valuta ni potpisivanja. Provjerite poslovni smisao, IBAN i stvarne identitete stranaka u pozivajućoj aplikaciji. Ne šalje dokumente prema Poreznoj upravi niti AMS/MPS-u.
+Ovo nije opći EN16931 generator: nema predujmova, drugih poreznih kategorija, stavkovnih popusta i troškova, posebnih poreznih režima, količina iznad tri decimale, drugih valuta ni potpisivanja. Provjerite poslovni smisao, IBAN i stvarne identitete stranaka u pozivajućoj aplikaciji. Ne šalje dokumente prema Poreznoj upravi niti AMS/MPS-u.
 
 Kategorija Z/HR:Z nije oslobođenje E, prijenos porezne obveze AE ili neoporeziva prodaja O. Pozivatelj mora utvrditi pravnu osnovu primjene nulte stope; generator ne klasificira robu ili usluge automatski. Mješoviti S/Z dokumenti imaju zasebne porezne skupine, uz nulti iznos PDV-a skupine Z. Ostali režimi ostaju nepodržani.
 
@@ -26,3 +26,7 @@ HrVatex::codes() vraća svih 59 kanonskih velikih VATEX šifri iz oba pohranjena
 ### Osnovna količina cijene (BT-149/150)
 
 Stavka može sadržavati opcionalni `priceBaseQuantity` (pozitivan cijeli broj ili decimalni niz do tri decimale, najviše 999999.999) i opcionalni `priceBaseUnitCode` jednak `unitCode`. `unitPriceCents` tada predstavlja cijenu za tu osnovnu količinu. Bez osnovne količine vrijedi postojeća cijena za jednu jedinicu. Neto stavke računa se kao količina × cijena / osnovna količina uz jedno half-up zaokruživanje na cent. Neto i bruto dokumenta ograničeni su na 999999999999.99 EUR, kao u mapperu. Bez automatske pretvorbe mjernih jedinica ili float aritmetike.
+
+### Fiksni popusti i troškovi na razini dokumenta (BG-20/21)
+
+Opcionalni `adjustments` sadrži do 1000 zapisa: `charge` (bool), `amountCents` (pozitivan int), `vatRate`, `vatCategory` (S ili Z), `reason` (tekst) i opcionalni `reasonCode` (samo popust, UNTDID5189 prema F2 XSD). Kategorija mora postojati na stavci; popusti ne smiju prekoračiti zbroj stavki skupine. Neto stavki ostaje nepromijenjen, porezna osnovica se umanjuje za popuste i uvećava za troškove, PDV se zaokružuje po prilagođenoj skupini. Postotni izračuni, popusti/troškovi na stavci i prilagodbe E/AE nisu podržani. Komercijalni razlog troška ostaje u izvornom UBL-u jer F2 DokumentTrosak nema polje za njega.
