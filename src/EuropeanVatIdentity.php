@@ -11,7 +11,7 @@ final class EuropeanVatIdentity
     /** @return list<string> */
     public static function supportedCountries(): array
     {
-        return ['AT','DE','SI'];
+        return ['AT','BE','DE','DK','EE','FI','LU','PL','PT','SI'];
     }
 
     /** VIES prefixes, not necessarily ISO address country codes (EL, XI). */
@@ -69,11 +69,69 @@ final class EuropeanVatIdentity
             'SI'=>self::slovenian($value),
             'DE'=>self::german($value),
             'AT'=>self::austrian($value),
+            'BE'=>self::belgian($value),
+            'DK'=>self::weightedVat($value,'DK',[2,7,6,5,4,3,2,1],11),
+            'EE'=>self::weightedVat($value,'EE',[3,7,1,3,7,1,3,7,1],10),
+            'FI'=>self::weightedVat($value,'FI',[7,9,10,5,8,4,2,1],11),
+            'LU'=>self::luxembourg($value),
+            'PL'=>self::polish($value),
+            'PT'=>self::portuguese($value),
             default=>false,
         };
         if (!$valid) {
             throw new InvalidArgumentException('Neispravan ili nepodržan PDV identifikator za državu '.$country.'.');
         }
+    }
+
+    /** Exact ASCII digits and weighted check; no implicit normalization. */
+    private static function weightedVat(string $value,string $prefix,array $weights,int $modulus): bool
+    {
+        $number=substr($value,2);
+        if (!str_starts_with($value,$prefix) || strlen($number)!==count($weights)
+            || preg_match('/^[0-9]+$/D',$number)!==1 || trim($number,'0')===''
+            || ($prefix!=='FI' && $number[0]==='0')) {
+            return false;
+        }
+        return self::weightedSum($number,$weights)%$modulus===0;
+    }
+
+    private static function weightedSum(string $number,array $weights): int
+    {
+        $sum=0;
+        foreach ($weights as $index=>$weight) {
+            $sum+=(int)$number[$index]*$weight;
+        }
+        return $sum;
+    }
+
+    private static function belgian(string $value): bool
+    {
+        return preg_match('/^BE[01][0-9]{9}$/D',$value)===1
+            && substr($value,2,8)!=='00000000'
+            && 97-(int)substr($value,2,8)%97===(int)substr($value,-2);
+    }
+
+    private static function luxembourg(string $value): bool
+    {
+        return preg_match('/^LU[0-9]{8}$/D',$value)===1
+            && substr($value,2,6)!=='000000'
+            && (int)substr($value,2,6)%89===(int)substr($value,-2);
+    }
+
+    private static function polish(string $value): bool
+    {
+        return preg_match('/^PL[0-9]{10}$/D',$value)===1
+            && substr($value,2,9)!=='000000000'
+            && self::weightedSum(substr($value,2),[6,5,7,2,3,4,5,6,7])%11===(int)$value[11];
+    }
+
+    private static function portuguese(string $value): bool
+    {
+        if (preg_match('/^PT[1-9][0-9]{8}$/D',$value)!==1) {
+            return false;
+        }
+        $remainder=self::weightedSum(substr($value,2),[9,8,7,6,5,4,3,2])%11;
+        return ($remainder<2?0:11-$remainder)===(int)$value[10];
     }
 
     private static function slovenian(string $value): bool

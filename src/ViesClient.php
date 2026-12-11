@@ -23,8 +23,32 @@ final class ViesClient
     {
         EuropeanVatIdentity::assertViesFormat($prefix,$vatId);
         $number=substr($vatId,2);
-        // Both components are canonical ASCII validated against a closed format table.
-        $xml='<checkVat xmlns="'.self::TYPES.'"><countryCode>'.$prefix.'</countryCode><vatNumber>'.$number.'</vatNumber></checkVat>';
+        return self::parse($this->send(self::requestXml($prefix,$number)),$prefix,$number);
+    }
+
+    /** Explicit consultation request; caller must own or be authorised to use requester VAT ID. */
+    public function checkApprox(string $prefix,string $vatId,string $requesterPrefix,string $requesterVatId): array
+    {
+        EuropeanVatIdentity::assertViesFormat($prefix,$vatId);
+        EuropeanVatIdentity::assertViesFormat($requesterPrefix,$requesterVatId);
+        $number=substr($vatId,2);
+        $xml=self::requestXml($prefix,$number,$requesterPrefix,substr($requesterVatId,2));
+        return self::parse($this->send($xml),$prefix,$number,true);
+    }
+
+    private static function requestXml(string $prefix,string $number,?string $requesterPrefix=null,?string $requesterNumber=null): string
+    {
+        // Only canonical ASCII values from the format registry reach this private method.
+        $operation=$requesterPrefix===null?'checkVat':'checkVatApprox';
+        $xml='<'.$operation.' xmlns="'.self::TYPES.'"><countryCode>'.$prefix.'</countryCode><vatNumber>'.$number.'</vatNumber>';
+        if ($requesterPrefix!==null) {
+            $xml.='<requesterCountryCode>'.$requesterPrefix.'</requesterCountryCode><requesterVatNumber>'.$requesterNumber.'</requesterVatNumber>';
+        }
+        return $xml.'</'.$operation.'>';
+    }
+
+    private function send(string $xml): string
+    {
         $request=SoapEnvelope::wrap($xml)->saveXML();
         if (!is_string($request)) {
             throw new RuntimeException('VIES zahtjev nije moguće zapisati.');
@@ -63,11 +87,11 @@ final class ViesClient
         } finally {
             curl_close($curl);
         }
-        return self::parse($body,$prefix,$number);
+        return $body;
     }
 
     /** Accept only an identity-correlated SOAP response. No registration evidence from local fixtures. */
-    private static function parse(string $xml,string $prefix,string $number): array
+    private static function parse(string $xml,string $prefix,string $number,bool $approx=false): array
     {
         if ($xml==='' || strlen($xml)>self::MAX_BYTES || stripos($xml,'<!DOCTYPE')!==false) {
             throw new RuntimeException('Neispravan VIES odgovor.');
@@ -81,16 +105,19 @@ final class ViesClient
             throw new RuntimeException('Neispravna VIES SOAP omotnica.');
         }
         $body=self::child($root,self::SOAP,'Body');
-        $response=self::child($body,self::TYPES,'checkVatResponse');
+        $response=self::child($body,self::TYPES,$approx?'checkVatApproxResponse':'checkVatResponse');
         if ($root->childElementCount!==1 || $body->childElementCount!==1) {
             throw new RuntimeException('Nepodržana struktura VIES odgovora.');
         }
         $fields=[];
+        $allowed=['countryCode','vatNumber','requestDate','valid'];
+        $allowed=array_merge($allowed,$approx?['traderName','traderCompanyType','traderAddress','traderStreet','traderPostcode','traderCity',
+            'traderNameMatch','traderCompanyTypeMatch','traderStreetMatch','traderPostcodeMatch','traderCityMatch','requestIdentifier']:['name','address']);
         foreach ($response->childNodes as $node) {
             if (!$node instanceof DOMElement) {
                 continue;
             }
-            if ($node->namespaceURI!==self::TYPES || !in_array($node->localName,['countryCode','vatNumber','requestDate','valid','name','address'],true)
+            if ($node->namespaceURI!==self::TYPES || !in_array($node->localName,$allowed,true)
                 || array_key_exists($node->localName,$fields) || $node->childElementCount!==0) {
                 throw new RuntimeException('Nepodržano ili višestruko VIES polje.');
             }
@@ -105,7 +132,23 @@ final class ViesClient
             throw new RuntimeException('VIES identitet, datum ili status nisu usklađeni.');
         }
         // Name/address are deliberately not returned or persisted.
-        return ['countryCode'=>$prefix,'vatNumber'=>$number,'requestDate'=>$date,'valid'=>in_array($valid,['true','1'],true)];
+        $result=['countryCode'=>$prefix,'vatNumber'=>$number,'requestDate'=>$date,'valid'=>in_array($valid,['true','1'],true)];
+        if ($approx) {
+            foreach (['traderNameMatch','traderCompanyTypeMatch','traderStreetMatch','traderPostcodeMatch','traderCityMatch'] as $field) {
+                if (isset($fields[$field]) && !in_array($fields[$field],['1','2','3'],true)) {
+                    throw new RuntimeException('Nepodržan VIES status podudaranja.');
+                }
+            }
+            $identifier=$fields['requestIdentifier']??null;
+            if (!is_string($identifier) || strlen($identifier)>256 || preg_match('/\A[\x21-\x7E]*\z/D',$identifier)!==1) {
+                throw new RuntimeException('Neispravan VIES identifikator konzultacije.');
+            }
+            if ($result['valid'] && $identifier==='') {
+                throw new RuntimeException('VIES nije vratio identifikator konzultacije za valjani rezultat.');
+            }
+            $result['requestIdentifier']=$identifier===''?null:$identifier;
+        }
+        return $result;
     }
 
     private static function child(DOMElement $parent,string $namespace,string $name): DOMElement

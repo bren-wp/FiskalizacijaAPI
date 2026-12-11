@@ -578,7 +578,7 @@ final class UblDocumentBuilderTest extends TestCase
     public function testEuropeanVatIdentityAndGlnValidation(): void
     {
         $class=\Brendigo\Fiskalizacija\EuropeanVatIdentity::class;
-        self::assertSame(['AT','DE','SI'],$class::supportedCountries());
+        self::assertSame(['AT','BE','DE','DK','EE','FI','LU','PL','PT','SI'],$class::supportedCountries());
         foreach (['AT'=>'ATU12345675','DE'=>'DE123456788','SI'=>'SI12345679'] as $country=>$vat) {
             $class::assertVat($country,$vat);
             self::assertTrue(true);
@@ -658,7 +658,7 @@ final class UblDocumentBuilderTest extends TestCase
             'PL'=>'1234567891','PT'=>'123456789','RO'=>'12','SE'=>'123456789123','SI'=>'12345678',
             'SK'=>'1234567891','XI'=>'123456789001'];
         self::assertSame(array_keys($formats),$class::viesPrefixes());
-        self::assertSame(['AT','DE','SI'],$class::supportedCountries());
+        self::assertSame(['AT','BE','DE','DK','EE','FI','LU','PL','PT','SI'],$class::supportedCountries());
         foreach ($formats as $prefix=>$number) {
             $class::assertViesFormat($prefix,$prefix.$number);
             foreach ([$prefix.$number.' ',$prefix.'!',strtolower($prefix).$number] as $invalid) {
@@ -700,6 +700,74 @@ final class UblDocumentBuilderTest extends TestCase
             try {
                 $parse->invoke(null,$invalid,'SI','12345679');
                 self::fail('Neispravan odgovor ne smije potvrditi registraciju.');
+            } catch (RuntimeException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
+    public function testExtendedNationalVatChecksAndCrossBorderDocuments(): void
+    {
+        $class=\Brendigo\Fiskalizacija\EuropeanVatIdentity::class;
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach (['BE'=>'BE0123456749','DK'=>'DK12345674','EE'=>'EE101234568','FI'=>'FI12345671','LU'=>'LU12345613','PL'=>'PL1234567883','PT'=>'PT501234560'] as $country=>$vat) {
+            $class::assertVat($country,$vat);
+            $data=$this->crossBorderData('K');
+            $data['customer']['country']=$country;
+            $data['customer']['vatId']=$vat;
+            $data['deliveryCountry']=$country;
+            $xml=$builder->buildInvoice($data);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            self::assertSame($country,$xp->evaluate('string(/*/cac:Delivery/cac:DeliveryLocation/cac:Address/cac:Country/cbc:IdentificationCode)'));
+            self::assertSame($vat,$xp->evaluate('string(/*/cac:AccountingCustomerParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID)'));
+            $invalid=substr($vat,0,-1).((int)substr($vat,-1)+1)%10;
+            foreach ([$invalid,$vat.' ',strtolower($vat)] as $bad) {
+                try {
+                    $class::assertVat($country,$bad);
+                    self::fail('Neispravan nacionalni identifikator mora biti odbijen.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertNotSame('',$e->getMessage());
+                }
+            }
+        }
+    }
+
+    public function testViesApproxRequestAndConsultationResponse(): void
+    {
+        $class=\Brendigo\Fiskalizacija\ViesClient::class;
+        $request=new ReflectionMethod($class,'requestXml');
+        $xml=$request->invoke(null,'SI','12345679','HR','11111111119');
+        $doc=new DOMDocument();
+        self::assertTrue($doc->loadXML($xml));
+        self::assertSame('checkVatApprox',$doc->documentElement->localName);
+        self::assertSame(['countryCode','vatNumber','requesterCountryCode','requesterVatNumber'],
+            array_map(static fn($node)=>$node->localName,iterator_to_array($doc->documentElement->childNodes)));
+        $parse=new ReflectionMethod($class,'parse');
+        $response='<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+            .'<checkVatApproxResponse xmlns="urn:ec.europa.eu:taxud:vies:services:checkVat:types">'
+            .'<countryCode>SI</countryCode><vatNumber>12345679</vatNumber><requestDate>2026-12-11</requestDate>'
+            .'<valid>true</valid><traderName>CI fixture</traderName><traderNameMatch>3</traderNameMatch>'
+            .'<requestIdentifier>TEST-CONSULTATION</requestIdentifier></checkVatApproxResponse></s:Body></s:Envelope>';
+        self::assertSame(['countryCode'=>'SI','vatNumber'=>'12345679','requestDate'=>'2026-12-11','valid'=>true,'requestIdentifier'=>'TEST-CONSULTATION'],
+            $parse->invoke(null,$response,'SI','12345679',true));
+        $negative=str_replace(['<valid>true','TEST-CONSULTATION'],['<valid>false',''],$response);
+        self::assertSame(['countryCode'=>'SI','vatNumber'=>'12345679','requestDate'=>'2026-12-11','valid'=>false,'requestIdentifier'=>null],
+            $parse->invoke(null,$negative,'SI','12345679',true));
+        foreach ([
+            str_replace('TEST-CONSULTATION','',$response),
+            str_replace('<requestIdentifier>TEST-CONSULTATION</requestIdentifier>','',$response),
+            str_replace('</requestIdentifier>','</requestIdentifier><requestIdentifier>OTHER</requestIdentifier>',$response),
+            str_replace('<traderNameMatch>3','<traderNameMatch>4',$response),
+            str_replace('12345679','12345678',$response),
+            str_replace('checkVatApproxResponse','checkVatResponse',$response),
+        ] as $invalid) {
+            try {
+                $parse->invoke(null,$invalid,'SI','12345679',true);
+                self::fail('Neispravan VIES odgovor konzultacije mora biti odbijen.');
             } catch (RuntimeException $e) {
                 self::assertNotSame('',$e->getMessage());
             }
