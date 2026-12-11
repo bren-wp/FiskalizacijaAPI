@@ -126,7 +126,18 @@ final class UblDocumentBuilderTest extends TestCase
             $xp=new DOMXPath($doc);
             $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
             $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            $xp->registerNamespace('ext','urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2');
+            $xp->registerNamespace('hrextac','urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1');
+            $hr='/*/ext:UBLExtensions/ext:UBLExtension/ext:ExtensionContent/hrextac:HRFISK20Data/hrextac:HRTaxTotal';
             self::assertSame(5,$xp->query('/*/cac:TaxTotal/cac:TaxSubtotal')->length);
+            self::assertSame(5,$xp->query($hr.'/hrextac:HRTaxSubtotal')->length);
+            self::assertSame('1.28',$xp->evaluate('string('.$hr.'/cbc:TaxAmount)'));
+            foreach (['Z','E','AE'] as $category) {
+                $group=$hr.'/hrextac:HRTaxSubtotal[hrextac:HRTaxCategory/cbc:ID="'.$category.'"]';
+                self::assertSame('1.00',$xp->evaluate('string('.$group.'/cbc:TaxableAmount)'));
+                self::assertSame('0.00',$xp->evaluate('string('.$group.'/cbc:TaxAmount)'));
+                self::assertSame('HR:'.$category,$xp->evaluate('string('.$group.'/hrextac:HRTaxCategory/cbc:Name)'));
+            }
             foreach (['Z','E','AE'] as $category) {
                 $path='/*/cac:TaxTotal/cac:TaxSubtotal[cac:TaxCategory/cbc:ID="'.$category.'"]';
                 self::assertSame('1.00',$xp->evaluate('string('.$path.'/cbc:TaxableAmount)'));

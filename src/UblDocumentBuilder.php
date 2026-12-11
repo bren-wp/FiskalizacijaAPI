@@ -12,6 +12,8 @@ final class UblDocumentBuilder
 {
     private const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
     private const CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
+    private const EXT = 'urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2';
+    private const HR = 'urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1';
     private const CUSTOMIZATION = 'urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0';
 
     public function __construct(private HrSchematronValidator $validator) {}
@@ -48,7 +50,7 @@ final class UblDocumentBuilder
     private static function add(DOMElement $parent, string $prefix, string $name, ?string $value = null, array $attributes = []): DOMElement
     {
         $doc = $parent->ownerDocument;
-        $el = $doc->createElementNS($prefix === 'cbc' ? self::CBC : self::CAC, $prefix.':'.$name);
+        $el = $doc->createElementNS(match ($prefix) {'cbc'=>self::CBC,'cac'=>self::CAC,'ext'=>self::EXT,'hrextac'=>self::HR}, $prefix.':'.$name);
         if ($value !== null) {
             $el->appendChild($doc->createTextNode($value));
         }
@@ -86,7 +88,8 @@ final class UblDocumentBuilder
 
     private static function category(DOMElement $parent, string $name, int $rate,string $category,?string $code,?string $reason): void
     {
-        $cat = self::add($parent, 'cac', $name);
+        $prefix = $name === 'HRTaxCategory' ? 'hrextac' : 'cac';
+        $cat = self::add($parent, $prefix, $name);
         [$category,$hrCode]=HrVatAmounts::category($rate,$category);
         self::add($cat, 'cbc', 'ID', $category);
         self::add($cat, 'cbc', 'Name', $hrCode);
@@ -95,7 +98,7 @@ final class UblDocumentBuilder
             self::add($cat,'cbc','TaxExemptionReasonCode',$code);
             self::add($cat,'cbc','TaxExemptionReason',$reason);
         }
-        self::add(self::add($cat, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
+        self::add(self::add($cat, $prefix, $prefix === 'hrextac' ? 'HRTaxScheme' : 'TaxScheme'), 'cbc', 'ID', 'VAT');
     }
 
     private function build(array $data, bool $credit): string
@@ -169,6 +172,21 @@ final class UblDocumentBuilder
         foreach ($groups as $group=>$entry) {
             $taxes[$group]=HrVatAmounts::vatCents($entry['base'],$entry['meta'][0]);
             $taxTotal+=$taxes[$group];
+        }
+        // HR-BR-26 requires an HR VAT breakdown for exempt supplies.
+        // In this bounded profile all groups retain their original category and base.
+        if (isset($groups['E:0'])) {
+            $extensions = self::add($root, 'ext', 'UBLExtensions');
+            $root->insertBefore($extensions, $root->firstChild);
+            $content = self::add(self::add($extensions, 'ext', 'UBLExtension'), 'ext', 'ExtensionContent');
+            $hrTax = self::add(self::add($content, 'hrextac', 'HRFISK20Data'), 'hrextac', 'HRTaxTotal');
+            self::amount($hrTax, 'TaxAmount', $taxTotal);
+            foreach ($groups as $group=>$entry) {
+                $sub = self::add($hrTax, 'hrextac', 'HRTaxSubtotal');
+                self::amount($sub, 'TaxableAmount', $entry['base']);
+                self::amount($sub, 'TaxAmount', $taxes[$group]);
+                self::category($sub, 'HRTaxCategory', ...$entry['meta']);
+            }
         }
         $tax = self::add($root, 'cac', 'TaxTotal');
         self::amount($tax, 'TaxAmount', $taxTotal);

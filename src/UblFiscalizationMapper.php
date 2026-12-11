@@ -93,7 +93,7 @@ final class UblFiscalizationMapper
         self::add($to,'oibPorezniBroj',$m[1]);
     }
 
-    private static function taxProfile(DOMXPath $xp,DOMElement $cat): array
+    private static function taxProfile(DOMXPath $xp,DOMElement $cat,bool $hr=false): array
     {
         $rate=self::value($xp,$cat,'cbc:Percent');
         if (!preg_match('/^(0|5|13|25)(?:\.0{1,10})?$/D',$rate,$parts)) {
@@ -109,10 +109,50 @@ final class UblFiscalizationMapper
         } catch (\InvalidArgumentException $e) {
             throw new RuntimeException('Nepodržana porezna kategorija ili razlog oslobođenja.',0,$e);
         }
-        if (self::value($xp,$cat,'cbc:Name')!==$hrCode || self::value($xp,$cat,'cac:TaxScheme/cbc:ID')!=='VAT') {
+        if (self::value($xp,$cat,'cbc:Name')!==$hrCode || self::value($xp,$cat,$hr?'hrextac:HRTaxScheme/cbc:ID':'cac:TaxScheme/cbc:ID')!=='VAT') {
             throw new RuntimeException('Nepodudarna HR porezna oznaka.');
         }
         return [$rate,$category,$hrCode,$code,$reason];
+    }
+
+    /** Accept only the supported HR breakdown, never silently discard other extension semantics. */
+    private static function verifyHrBreakdown(DOMXPath $xp, DOMElement $root, array $groups, array $profiles, int $vat): void
+    {
+        $extensions=$xp->query('./ext:UBLExtensions',$root);
+        if ($extensions->length===0 && !isset($groups['E:0'])) {
+            return;
+        }
+        $container=self::one($xp,$root,'ext:UBLExtensions');
+        $extension=self::one($xp,$container,'ext:UBLExtension');
+        $content=self::one($xp,$extension,'ext:ExtensionContent');
+        $data=self::one($xp,$content,'hrextac:HRFISK20Data');
+        $tax=self::one($xp,$data,'hrextac:HRTaxTotal');
+        foreach ([$container,$extension,$content,$data] as $node) {
+            if ($node->childElementCount!==1) {
+                throw new RuntimeException('Nepodržana UBL ekstenzija ili dodatni HR podatak.');
+            }
+        }
+        $amount=self::one($xp,$tax,'cbc:TaxAmount');
+        $subtotals=$xp->query('./hrextac:HRTaxSubtotal',$tax);
+        if ($amount->getAttribute('currencyID')!=='EUR' || self::cents(self::value($xp,$tax,'cbc:TaxAmount'))!==$vat
+            || $subtotals->length!==count($groups) || $tax->childElementCount!==count($groups)+1) {
+            throw new RuntimeException('HR ukupni PDV ili raspodjela nisu usklađeni.');
+        }
+        $seen=[];
+        foreach ($subtotals as $sub) {
+            $profile=self::taxProfile($xp,self::one($xp,$sub,'hrextac:HRTaxCategory'),true);
+            [$rate,$category]=$profile;
+            $group=$category.':'.$rate;
+            $base=self::one($xp,$sub,'cbc:TaxableAmount');
+            $amount=self::one($xp,$sub,'cbc:TaxAmount');
+            if (isset($seen[$group]) || ($profiles[$group]??null)!==$profile
+                || $base->getAttribute('currencyID')!=='EUR' || $amount->getAttribute('currencyID')!=='EUR'
+                || self::cents(self::value($xp,$sub,'cbc:TaxableAmount'))!==$groups[$group]
+                || self::cents(self::value($xp,$sub,'cbc:TaxAmount'))!==HrVatAmounts::vatCents($groups[$group],$rate)) {
+                throw new RuntimeException('HR porezna skupina ne odgovara UBL raspodjeli.');
+            }
+            $seen[$group]=true;
+        }
     }
 
     public function prepare(array $documents,string $direction,string $id,bool $copy,OpenSSLAsymmetricKey $key,string $certificate): string
@@ -164,12 +204,14 @@ final class UblFiscalizationMapper
         $xp=new DOMXPath($doc);
         $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
         $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xp->registerNamespace('ext','urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2');
+        $xp->registerNamespace('hrextac','urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1');
         $type=$root->localName;
         $report=$out->namespaceURI===self::REPORT_NS;
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')
             || self::value($xp,$root,'cbc:DocumentCurrencyCode') !== 'EUR'
-            || $xp->query('//cac:AllowanceCharge | //cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode | //cbc:BaseQuantity | //*[local-name()="UBLExtensions"]')->length !== 0) {
+            || $xp->query('//cac:AllowanceCharge | //cbc:PrepaidAmount | //cbc:PayableRoundingAmount | //cbc:TaxCurrencyCode | //cbc:BaseQuantity')->length !== 0) {
             throw new RuntimeException('UBL sadrži nepodržanu poreznu ili novčanu konstrukciju.');
         }
         self::fields($xp,$root,$out,['brojDokumenta'=>'cbc:ID','datumIzdavanja'=>'cbc:IssueDate','vrstaDokumenta'=>'cbc:'.$type.'TypeCode',($report?'valutaRacuna':'valutaERacuna')=>'cbc:DocumentCurrencyCode']);
@@ -235,6 +277,7 @@ final class UblFiscalizationMapper
             $profiles[$group]=$profile;
             $sumTax+=$amount;
         }
+        self::verifyHrBreakdown($xp,$root,$groups,$profiles,$vat);
         $lines=[];
         foreach ($xp->query('./cac:'.$type.'Line',$root) as $line) {
             $target=self::add($out,$report?'StavkaRacuna':'StavkaERacuna');

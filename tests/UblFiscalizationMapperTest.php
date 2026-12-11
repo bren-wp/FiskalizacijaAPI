@@ -148,6 +148,17 @@ final class UblFiscalizationMapperTest extends TestCase
         $xp=new DOMXPath($doc);
         $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
         $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xp->registerNamespace('hrextac','urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1');
+        $baseNode=$xp->query('//hrextac:HRTaxSubtotal[hrextac:HRTaxCategory/cbc:ID="E"]/cbc:TaxableAmount')->item(0);
+        self::assertInstanceOf(DOMElement::class,$baseNode);
+        $baseNode->textContent='1.01';
+        try {
+            $mapper->prepare([$doc->saveXML()],'I','hr-invalid',false,$key,$pem);
+            self::fail('Nepodudarna HR osnovica mora biti odbijena.');
+        } catch (RuntimeException $e) {
+            self::assertSame('HR porezna skupina ne odgovara UBL raspodjeli.',$e->getMessage());
+        }
+        $baseNode->textContent='1.00';
         $line=$xp->query('//cac:ClassifiedTaxCategory[cbc:ID="AE"]/cbc:TaxExemptionReason')->item(0);
         self::assertInstanceOf(DOMElement::class,$line);
         $line->textContent='Drugi razlog';
