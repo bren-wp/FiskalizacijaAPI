@@ -70,6 +70,47 @@ final class UblFiscalizationMapperTest extends TestCase
         }
     }
 
+    public function testMixedZeroRateMapsToBothContractsWithoutTaxLoss(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['lines'][]=['name'=>'Nulta stopa test','quantity'=>2,'unitPriceCents'=>100,'vatRate'=>0,'vatCategory'=>'Z','unitCode'=>'H87','kpd'=>'01.11.11'];
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach ([
+            'eFiskalizacija'=>$mapper->prepare([$ubl],'I','zero-1',false,$key,$pem),
+            'eIzvjestavanje'=>$mapper->prepareUnissuedSupply([$ubl],'zero-2',false,$key,$pem),
+        ] as $namespace=>$soap) {
+            \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($soap));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/'.$namespace);
+            $z='//f:RaspodjelaPdv[f:kategorijaPdv="Z"]';
+            self::assertSame(1,$xp->query($z)->length);
+            self::assertSame('HR:Z',$xp->evaluate('string('.$z.'/f:hrOznakaKategorijaPdv)'));
+            self::assertSame('0',$xp->evaluate('string('.$z.'/f:stopa)'));
+            self::assertSame('2.00',$xp->evaluate('string('.$z.'/f:oporeziviIznos)'));
+            self::assertSame('0.00',$xp->evaluate('string('.$z.'/f:iznosPoreza)'));
+            self::assertSame('HR:Z',$xp->evaluate('string(//*[f:artiklKategorijaPdv="Z"]/f:artiklHrOznakaKategorijaPdv)'));
+            self::assertSame('10.29',$xp->evaluate('string(//f:iznosSPdv)'));
+        }
+        foreach (['HR:PDV25','HR:E'] as $wrongCode) {
+            $invalid=str_replace('>HR:Z</cbc:Name>','>'.$wrongCode.'</cbc:Name>',$ubl);
+            self::assertNotSame($ubl,$invalid);
+            try {
+                $mapper->prepare([$invalid],'I','zero-invalid',false,$key,$pem);
+                self::fail('Nepodudarna HR oznaka ne smije biti prihvaćena.');
+            } catch (RuntimeException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');

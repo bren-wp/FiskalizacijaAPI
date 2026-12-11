@@ -7,7 +7,7 @@ use DOMDocument;
 use DOMElement;
 use InvalidArgumentException;
 
-/** Domaći EUR račun ili odobrenje, PDV kategorija S, cijene u centima. */
+/** Domaći EUR račun ili odobrenje, PDV kategorije S/Z, cijene u centima. */
 final class UblDocumentBuilder
 {
     private const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
@@ -87,8 +87,9 @@ final class UblDocumentBuilder
     private static function category(DOMElement $parent, string $name, int $rate): void
     {
         $cat = self::add($parent, 'cac', $name);
-        self::add($cat, 'cbc', 'ID', 'S');
-        self::add($cat, 'cbc', 'Name', 'HR:PDV'.$rate);
+        [$category,$hrCode]=HrVatAmounts::category($rate);
+        self::add($cat, 'cbc', 'ID', $category);
+        self::add($cat, 'cbc', 'Name', $hrCode);
         self::add($cat, 'cbc', 'Percent', (string)$rate);
         self::add(self::add($cat, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
     }
@@ -139,9 +140,13 @@ final class UblDocumentBuilder
                 throw new InvalidArgumentException('Količina stavke prekoračuje 100000.');
             }
             $price = self::integer($line, 'unitPriceCents', 1, 100000000);
-            $rate = self::integer($line, 'vatRate', 5, 25);
-            if (!in_array($rate, [5,13,25], true)) {
-                throw new InvalidArgumentException('Ovaj profil podržava isključivo stope PDV 5, 13 i 25.');
+            $rate = self::integer($line, 'vatRate', 0, 25);
+            [$category]=HrVatAmounts::category($rate);
+            // Existing callers default to S; a zero-rated supply requires explicit classification.
+            $declared=array_key_exists('vatCategory',$line)?$line['vatCategory']:'S';
+            if ($declared!==$category || array_key_exists('vatExemptionReason',$line)
+                || array_key_exists('vatExemptionReasonCode',$line)) {
+                throw new InvalidArgumentException('Neispravna ili nepodržana kombinacija kategorije i stope PDV-a.');
             }
             $total = HrVatAmounts::lineCents($quantity,$price);
             $net += $total;

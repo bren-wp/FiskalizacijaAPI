@@ -5,7 +5,7 @@ namespace Brendigo\Fiskalizacija;
 
 use InvalidArgumentException;
 
-/** Bounded fixed-point arithmetic for the positive domestic EUR/S profile. */
+/** Bounded fixed-point arithmetic for the positive domestic EUR/S/Z profile. */
 final class HrVatAmounts
 {
     /** Positive quantities, at most six integral and three fractional digits. */
@@ -41,9 +41,19 @@ final class HrVatAmounts
         return intdiv($milli*$unitPriceCents+500,1000);
     }
 
+    /** The supported subset has one category per rate. Zero is never inferred as an exemption. */
+    public static function category(int $rate): array
+    {
+        return match ($rate) {
+            0=>['Z','HR:Z'],
+            5,13,25=>['S','HR:PDV'.$rate],
+            default=>throw new InvalidArgumentException('Nepodržana stopa PDV-a.'),
+        };
+    }
+
     public static function vatCents(int $base,int $rate): int
     {
-        if (PHP_INT_SIZE<8 || $base<0 || $base>intdiv(PHP_INT_MAX-50,25) || !in_array($rate,[5,13,25],true)) {
+        if (PHP_INT_SIZE<8 || $base<0 || $base>intdiv(PHP_INT_MAX-50,25) || !in_array($rate,[0,5,13,25],true)) {
             throw new InvalidArgumentException('PDV osnovica ili stopa izvan podržanog profila.');
         }
         return intdiv($base*$rate+50,100);

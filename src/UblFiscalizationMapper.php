@@ -11,7 +11,7 @@ use DateTimeZone;
 use OpenSSLAsymmetricKey;
 use RuntimeException;
 
-/** Mapiranje ograničenog domaćeg EUR/S profila bez gubitka poreznih iznosa. */
+/** Mapiranje ograničenog domaćeg EUR/S/Z profila bez gubitka poreznih iznosa. */
 final class UblFiscalizationMapper
 {
     private const NS = 'http://www.porezna-uprava.gov.hr/fin/2024/types/eFiskalizacija';
@@ -96,13 +96,17 @@ final class UblFiscalizationMapper
     private static function rate(DOMXPath $xp, DOMElement $cat): int
     {
         $rate = self::value($xp,$cat,'cbc:Percent');
-        if (!in_array($rate,['5','13','25'],true) || self::value($xp,$cat,'cbc:ID') !== 'S'
-            || self::value($xp,$cat,'cbc:Name') !== 'HR:PDV'.$rate
+        if (!preg_match('/^(0|5|13|25)(?:\.0{1,10})?$/D',$rate,$parts)) {
+            throw new RuntimeException('Nepodržana stopa PDV-a.');
+        }
+        [$category,$hrCode]=HrVatAmounts::category((int)$parts[1]);
+        if (self::value($xp,$cat,'cbc:ID') !== $category
+            || self::value($xp,$cat,'cbc:Name') !== $hrCode
             || self::value($xp,$cat,'cac:TaxScheme/cbc:ID') !== 'VAT'
             || $xp->query('./cbc:TaxExemptionReason | ./cbc:TaxExemptionReasonCode',$cat)->length !== 0) {
             throw new RuntimeException('Nepodržana porezna kategorija ili stopa.');
         }
-        return (int)$rate;
+        return (int)$parts[1];
     }
 
     public function prepare(array $documents,string $direction,string $id,bool $copy,OpenSSLAsymmetricKey $key,string $certificate): string
@@ -206,11 +210,12 @@ final class UblFiscalizationMapper
                 throw new RuntimeException('Duplicirana porezna skupina.');
             }
             $target=self::add($out,'RaspodjelaPdv');
-            self::add($target,'kategorijaPdv','S');
+            [$category,$hrCode]=HrVatAmounts::category($rate);
+            self::add($target,'kategorijaPdv',$category);
             $base=self::money($xp,$sub,$target,'oporeziviIznos','cbc:TaxableAmount');
             $amount=self::money($xp,$sub,$target,'iznosPoreza','cbc:TaxAmount');
             self::add($target,'stopa',(string)$rate);
-            self::add($target,'hrOznakaKategorijaPdv','HR:PDV'.$rate);
+            self::add($target,'hrOznakaKategorijaPdv',$hrCode);
             if ($amount!==HrVatAmounts::vatCents($base,$rate)) {
                 throw new RuntimeException('Nedosljedan PDV skupine.');
             }
@@ -235,11 +240,12 @@ final class UblFiscalizationMapper
             }
             $item=self::one($xp,$line,'cac:Item');
             $rate=self::rate($xp,self::one($xp,$item,'cac:ClassifiedTaxCategory'));
-            self::add($target,'artiklKategorijaPdv','S');
+            [$category,$hrCode]=HrVatAmounts::category($rate);
+            self::add($target,'artiklKategorijaPdv',$category);
             self::add($target,'artiklStopaPdv',(string)$rate);
             self::fields($xp,$item,$target,['artiklNaziv'=>'cbc:Name']);
             self::optional($xp,$item,$target,'artiklOpis','cbc:Description');
-            self::add($target,'artiklHrOznakaKategorijaPdv','HR:PDV'.$rate);
+            self::add($target,'artiklHrOznakaKategorijaPdv',$hrCode);
             $code=self::one($xp,$item,'cac:CommodityClassification/cbc:ItemClassificationCode');
             if ($code->getAttribute('listID')!=='CG') {
                 throw new RuntimeException('Očekuje se KPD klasifikacija.');
