@@ -211,7 +211,7 @@ final class UblFiscalizationMapper
             $amount=self::money($xp,$sub,$target,'iznosPoreza','cbc:TaxAmount');
             self::add($target,'stopa',(string)$rate);
             self::add($target,'hrOznakaKategorijaPdv','HR:PDV'.$rate);
-            if ($amount!==intdiv($base*$rate+50,100)) {
+            if ($amount!==HrVatAmounts::vatCents($base,$rate)) {
                 throw new RuntimeException('Nedosljedan PDV skupine.');
             }
             $groups[$rate]=$base;
@@ -221,14 +221,16 @@ final class UblFiscalizationMapper
         foreach ($xp->query('./cac:'.$type.'Line',$root) as $line) {
             $target=self::add($out,$report?'StavkaRacuna':'StavkaERacuna');
             $quantity=self::one($xp,$line,'cbc:'.($type==='Invoice'?'InvoicedQuantity':'CreditedQuantity'));
-            if (!preg_match('/^[1-9][0-9]{0,5}$/D',$quantity->textContent)) {
-                throw new RuntimeException('Podržane su samo pozitivne cijele količine.');
+            try {
+                $milli=HrVatAmounts::quantityMilli(trim($quantity->textContent));
+            } catch (\InvalidArgumentException $e) {
+                throw new RuntimeException('Količina izvan podržanog profila.',0,$e);
             }
-            self::add($target,'kolicina',$quantity->textContent);
+            self::add($target,'kolicina',HrVatAmounts::quantityText($milli));
             self::add($target,'jedinicaMjere',$quantity->getAttribute('unitCode'));
             $lineNet=self::money($xp,$line,$target,'neto','cbc:LineExtensionAmount');
             $price=self::money($xp,$line,$target,'artiklNetoCijena','cac:Price/cbc:PriceAmount');
-            if ($price > 100000000 || $lineNet !== (int)$quantity->textContent*$price) {
+            if ($price > 100000000 || $lineNet !== HrVatAmounts::lineCents($milli,$price)) {
                 throw new RuntimeException('Nedosljedna cijena stavke.');
             }
             $item=self::one($xp,$line,'cac:Item');
@@ -245,7 +247,12 @@ final class UblFiscalizationMapper
             $class=self::add($target,'ArtiklIdentifikatorKlasifikacija');
             self::add($class,'identifikatorKlasifikacije',$code->textContent);
             self::add($class,'identifikatorSheme','CG');
-            $lines[$rate]=($lines[$rate]??0)+$lineNet;
+            // Bound the running group total by the already authenticated monetary profile.
+            $prior=$lines[$rate]??0;
+            if (!isset($groups[$rate]) || $lineNet>$groups[$rate]-$prior) {
+                throw new RuntimeException('Stavke prekoračuju poreznu osnovicu skupine.');
+            }
+            $lines[$rate]=$prior+$lineNet;
         }
         ksort($lines);
         ksort($groups);

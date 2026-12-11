@@ -35,6 +35,40 @@ final class UblDocumentBuilderTest extends TestCase
         }
     }
 
+    public function testFractionalQuantityUsesExactCentRounding(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $data['lines'][0]['quantity']='1.5';
+        $data['lines'][1]['quantity']='0.125';
+        $xml=$builder->buildInvoice($data);
+        $doc=new DOMDocument();
+        self::assertTrue($doc->loadXML($xml));
+        $xp=new DOMXPath($doc);
+        $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+        $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        self::assertSame('1.5',$xp->evaluate('string((//cbc:InvoicedQuantity)[1])'));
+        self::assertSame('0.125',$xp->evaluate('string((//cbc:InvoicedQuantity)[2])'));
+        self::assertSame('1.52',$xp->evaluate('string((//cac:InvoiceLine/cbc:LineExtensionAmount)[1])'));
+        self::assertSame('0.25',$xp->evaluate('string((//cac:InvoiceLine/cbc:LineExtensionAmount)[2])'));
+        self::assertSame('0.41',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+        self::assertSame('2.18',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:PayableAmount)'));
+    }
+
+    public function testFixedPointQuantityRejectsInvalidInputs(): void
+    {
+        foreach ([0,'0.000','-1','1.0001','1e2',1.25,'1000000',null] as $value) {
+            try {
+                \Brendigo\Fiskalizacija\HrVatAmounts::quantityMilli($value);
+                self::fail('Nepodržana količina mora biti odbijena.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+        self::assertSame(152,\Brendigo\Fiskalizacija\HrVatAmounts::lineCents(1500,101));
+        self::assertSame(38,\Brendigo\Fiskalizacija\HrVatAmounts::vatCents(152,25));
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

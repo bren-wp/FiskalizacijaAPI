@@ -134,13 +134,16 @@ final class UblDocumentBuilder
         $net = 0;
         $calculated = [];
         foreach ($lines as $line) {
-            $quantity = self::integer($line, 'quantity', 1, 100000);
+            $quantity = HrVatAmounts::quantityMilli($line['quantity']??null);
+            if ($quantity>100000000) {
+                throw new InvalidArgumentException('Količina stavke prekoračuje 100000.');
+            }
             $price = self::integer($line, 'unitPriceCents', 1, 100000000);
             $rate = self::integer($line, 'vatRate', 5, 25);
             if (!in_array($rate, [5,13,25], true)) {
                 throw new InvalidArgumentException('Ovaj profil podržava isključivo stope PDV 5, 13 i 25.');
             }
-            $total = $quantity * $price;
+            $total = HrVatAmounts::lineCents($quantity,$price);
             $net += $total;
             $groups[$rate] = ($groups[$rate] ?? 0) + $total;
             $calculated[] = [$line,$quantity,$price,$rate,$total];
@@ -148,7 +151,7 @@ final class UblDocumentBuilder
         $taxTotal = 0;
         $taxes = [];
         foreach ($groups as $rate=>$subtotal) {
-            $taxes[$rate] = intdiv($subtotal*$rate+50, 100);
+            $taxes[$rate] = HrVatAmounts::vatCents($subtotal,$rate);
             $taxTotal += $taxes[$rate];
         }
         $tax = self::add($root, 'cac', 'TaxTotal');
@@ -167,7 +170,7 @@ final class UblDocumentBuilder
         foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total]) {
             $node = self::add($root, 'cac', $type.'Line');
             self::add($node, 'cbc', 'ID', (string)($i+1));
-            self::add($node, 'cbc', $credit ? 'CreditedQuantity' : 'InvoicedQuantity', (string)$quantity, ['unitCode'=>self::string($line,'unitCode')]);
+            self::add($node, 'cbc', $credit ? 'CreditedQuantity' : 'InvoicedQuantity', HrVatAmounts::quantityText($quantity), ['unitCode'=>self::string($line,'unitCode')]);
             self::amount($node, 'LineExtensionAmount', $total);
             $item = self::add($node, 'cac', 'Item');
             self::add($item, 'cbc', 'Name', self::string($line, 'name'));

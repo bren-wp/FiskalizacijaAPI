@@ -42,6 +42,34 @@ final class UblFiscalizationMapperTest extends TestCase
             self::assertSame('01.11.11',$xp->evaluate('string((//f:identifikatorKlasifikacije)[1])'));
         }
     }
+    public function testFractionalQuantityMapsToFiscalizationAndReporting(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['lines'][0]['quantity']='1.5';
+        $data['lines'][1]['quantity']='0.125';
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach ([
+            'eFiskalizacija'=>$mapper->prepare([$ubl],'I','fractional-1',false,$key,$pem),
+            'eIzvjestavanje'=>$mapper->prepareUnissuedSupply([$ubl],'fractional-2',false,$key,$pem),
+        ] as $namespace=>$soap) {
+            \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($soap));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/'.$namespace);
+            self::assertSame('1.5',$xp->evaluate('string((//f:kolicina)[1])'));
+            self::assertSame('0.125',$xp->evaluate('string((//f:kolicina)[2])'));
+            self::assertSame('2.18',$xp->evaluate('string(//f:iznosSPdv)'));
+            self::assertSame('0.41',$xp->evaluate('string(//f:DokumentUkupanIznos/f:pdv)'));
+        }
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
