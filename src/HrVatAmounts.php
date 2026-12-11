@@ -80,6 +80,17 @@ final class HrVatAmounts
         return [$code,$reason];
     }
 
+    /** Separate UBL-only out-of-scope profile; zero here is an arithmetic sentinel, not a VAT rate. */
+    public static function outOfScope(mixed $code,mixed $reason): array
+    {
+        if ($code!=='VATEX-EU-O' || !is_string($reason) || trim($reason)==='' || trim($reason)!==$reason
+            || strlen($reason)>4096
+            || preg_match('/\A[\x{9}\x{A}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]{1,1024}\z/uD',$reason)!==1) {
+            throw new InvalidArgumentException('Kategorija O zahtijeva VATEX-EU-O i valjan tekst razloga.');
+        }
+        return [$code,$reason];
+    }
+
     /** Positive adjustment in an explicitly supported domestic tax category. */
     public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null): void
     {

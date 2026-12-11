@@ -352,6 +352,38 @@ final class UblFiscalizationMapperTest extends TestCase
         $mapper->prepare([$doc->saveXML()],'I','ea-adjust-invalid',false,$key,$pem);
     }
 
+    public function testOutOfScopeCannotBeSilentlyMappedToEitherF2Contract(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['outOfScope']=true;
+        foreach ($data['lines'] as &$line) {
+            unset($line['vatRate']);
+            $line['vatCategory']='O';
+            $line['vatExemptionReasonCode']='VATEX-EU-O';
+            $line['vatExemptionReason']='Nije predmet PDV-a';
+        }
+        unset($line);
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach ([false,true] as $report) {
+            try {
+                if ($report) {
+                    $mapper->prepareUnissuedSupply([$ubl],'o-report',false,$key,$pem);
+                } else {
+                    $mapper->prepare([$ubl],'I','o-fiscal',false,$key,$pem);
+                }
+                self::fail('O profil još nije dopušten za F2 mapiranje.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('UBL-only',$e->getMessage());
+            }
+        }
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');

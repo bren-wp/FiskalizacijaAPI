@@ -259,6 +259,10 @@ final class UblFiscalizationMapper
         $xp->registerNamespace('ext','urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2');
         $xp->registerNamespace('hrextac','urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1');
         $type=$root->localName;
+        // O must not be coerced into a taxable domestic profile or inferred from legal IDs.
+        if ($xp->query('//cac:TaxCategory[normalize-space(cbc:ID)="O"] | //cac:ClassifiedTaxCategory[normalize-space(cbc:ID)="O"]')->length!==0) {
+            throw new RuntimeException('O/HR:O je UBL-only profil; F2 identifikacija stranaka još nije verificirana.');
+        }
         $report=$out->namespaceURI===self::REPORT_NS;
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')

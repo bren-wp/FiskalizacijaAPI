@@ -9,7 +9,7 @@ Ovaj zapis dokumentira ograničenu reviziju sigurnosnih granica AMS, PKI i trans
 | PKI | Lokalna provjera CRL lanca obvezna u F2 mrežnom transportu. Preostaju automatsko osvježavanje, anti-rollback CRL, OCSP, stvarni CIS i klijentski lanci, F1 obvezna provjera. |
 | Dnevnik | AES-GCM i fsync, offline rotacija; zadržati sve radnike zaustavljene pri migraciji. Brisanje ili vraćanje cijelog dnevnika ne detektira se pouzdano. |
 | XAdES | Ograničeni RSA profil; potrebna neovisna ETSI interoperabilnost i provjera stvarnog CIS odgovora. |
-| PDV | Ograničeni domaći EUR/S profil; ostali porezni profili nisu potvrđeni. |
+| PDV | Ograničeni domaći EUR/S/Z/E/AE profil s prilagodbama; O je UBL-only i nije dopušten u F2 mapperu. K/G, posebni HR režimi, puna EN16931 sukladnost i stvarni EDUC prihvat nisu potvrđeni. |
 
 ## Fizički power-loss prihvat
 

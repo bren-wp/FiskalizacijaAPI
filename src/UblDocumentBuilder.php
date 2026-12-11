@@ -65,7 +65,7 @@ final class UblDocumentBuilder
         self::add($parent, 'cbc', $name, intdiv($cents, 100).'.'.str_pad((string)($cents % 100), 2, '0', STR_PAD_LEFT), ['currencyID'=>'EUR']);
     }
 
-    private static function party(DOMElement $root, string $type, array $data): DOMElement
+    private static function party(DOMElement $root, string $type, array $data,bool $outOfScope=false): DOMElement
     {
         $parent = self::add($root, 'cac', $type);
         $party = self::add($parent, 'cac', 'Party');
@@ -79,10 +79,16 @@ final class UblDocumentBuilder
         self::add($address, 'cbc', 'CityName', self::string($data, 'city'));
         self::add($address, 'cbc', 'PostalZone', self::string($data, 'postalCode'));
         self::add(self::add($address, 'cac', 'Country'), 'cbc', 'IdentificationCode', 'HR');
-        $tax = self::add($party, 'cac', 'PartyTaxScheme');
-        self::add($tax, 'cbc', 'CompanyID', 'HR'.$oib);
-        self::add(self::add($tax, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
-        self::add(self::add($party, 'cac', 'PartyLegalEntity'), 'cbc', 'RegistrationName', self::string($data, 'name'));
+        if (!$outOfScope) {
+            $tax = self::add($party, 'cac', 'PartyTaxScheme');
+            self::add($tax, 'cbc', 'CompanyID', 'HR'.$oib);
+            self::add(self::add($tax, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
+        }
+        $legal=self::add($party,'cac','PartyLegalEntity');
+        self::add($legal,'cbc','RegistrationName',self::string($data,'name'));
+        if ($outOfScope) {
+            self::add($legal,'cbc','CompanyID',$oib);
+        }
         return $parent;
     }
 
@@ -90,10 +96,12 @@ final class UblDocumentBuilder
     {
         $prefix = $name === 'HRTaxCategory' ? 'hrextac' : 'cac';
         $cat = self::add($parent, $prefix, $name);
-        [$category,$hrCode]=HrVatAmounts::category($rate,$category);
+        [$category,$hrCode]=$category==='O'?['O','HR:O']:HrVatAmounts::category($rate,$category);
         self::add($cat, 'cbc', 'ID', $category);
         self::add($cat, 'cbc', 'Name', $hrCode);
-        self::add($cat, 'cbc', 'Percent', (string)$rate);
+        if ($category!=='O') {
+            self::add($cat, 'cbc', 'Percent', (string)$rate);
+        }
         if ($code!==null) {
             self::add($cat,'cbc','TaxExemptionReasonCode',$code);
             self::add($cat,'cbc','TaxExemptionReason',$reason);
@@ -141,6 +149,21 @@ final class UblDocumentBuilder
         if (!is_array($lines) || !array_is_list($lines) || count($lines) < 1 || count($lines) > 1000) {
             throw new InvalidArgumentException('Potrebno je od jedne do 1000 stavki.');
         }
+        $outOfScope=array_key_exists('outOfScope',$data)?$data['outOfScope']:false;
+        if (!is_bool($outOfScope)) {
+            throw new InvalidArgumentException('outOfScope mora biti logička vrijednost.');
+        }
+        if ($outOfScope && array_key_exists('adjustments',$data) && $data['adjustments']!==[]) {
+            throw new InvalidArgumentException('Dokumentne prilagodbe O profila još nisu podržane.');
+        }
+        foreach ($lines as $line) {
+            if (!is_array($line) || (($line['vatCategory']??'S')==='O')!==$outOfScope) {
+                throw new InvalidArgumentException('Kategorija O zahtijeva zaseban izričito odabran dokument bez drugih kategorija.');
+            }
+            if ($outOfScope && (array_key_exists('vatRate',$line) || (array_key_exists('adjustments',$line) && $line['adjustments']!==[]))) {
+                throw new InvalidArgumentException('O profil nema stopu PDV-a; stavkovne prilagodbe još nisu podržane.');
+            }
+        }
         $type = $credit ? 'CreditNote' : 'Invoice';
         $doc = new DOMDocument('1.0', 'UTF-8');
         $root = $doc->appendChild($doc->createElementNS('urn:oasis:names:specification:ubl:schema:xsd:'.$type.'-2', $type));
@@ -159,11 +182,11 @@ final class UblDocumentBuilder
             self::add($ref, 'cbc', 'ID', self::string($data, 'originalId'));
             self::add($ref, 'cbc', 'IssueDate', self::string($data, 'originalDate'));
         }
-        $supplier = self::party($root, 'AccountingSupplierParty', $data['supplier']);
+        $supplier = self::party($root, 'AccountingSupplierParty', $data['supplier'],$outOfScope);
         $seller = self::add($supplier, 'cac', 'SellerContact');
         self::add($seller, 'cbc', 'ID', self::string($data, 'operatorOib'));
         self::add($seller, 'cbc', 'Name', self::string($data, 'operatorName'));
-        self::party($root, 'AccountingCustomerParty', $data['customer']);
+        self::party($root, 'AccountingCustomerParty', $data['customer'],$outOfScope);
         if (!$credit) {
             $payment = self::add($root, 'cac', 'PaymentMeans');
             self::add($payment, 'cbc', 'PaymentMeansCode', '30');
@@ -178,16 +201,18 @@ final class UblDocumentBuilder
                 throw new InvalidArgumentException('Količina stavke prekoračuje 100000.');
             }
             $price = self::integer($line, 'unitPriceCents', 1, 100000000);
-            $rate = self::integer($line, 'vatRate', 0, 25);
+            $rate = $outOfScope?0:self::integer($line, 'vatRate', 0, 25);
             $declared=array_key_exists('vatCategory',$line)?$line['vatCategory']:'S';
             if (!is_string($declared)) {
                 throw new InvalidArgumentException('Porezna kategorija mora biti izričita oznaka.');
             }
-            [$category]=HrVatAmounts::category($rate,$declared);
+            [$category]=$outOfScope?['O']:HrVatAmounts::category($rate,$declared);
             if (in_array($category,['S','Z'],true) && (array_key_exists('vatExemptionReason',$line) || array_key_exists('vatExemptionReasonCode',$line))) {
                 throw new InvalidArgumentException('Kategorija S/Z ne smije sadržavati razlog oslobođenja.');
             }
-            [$code,$reason]=HrVatAmounts::exemption($category,$line['vatExemptionReasonCode']??null,$line['vatExemptionReason']??null);
+            [$code,$reason]=$outOfScope
+                ?HrVatAmounts::outOfScope($line['vatExemptionReasonCode']??null,$line['vatExemptionReason']??null)
+                :HrVatAmounts::exemption($category,$line['vatExemptionReasonCode']??null,$line['vatExemptionReason']??null);
             $group=$category.':'.$rate;
             $meta=[$rate,$category,$code,$reason];
             if (isset($groups[$group]) && $groups[$group]['meta']!==$meta) {
