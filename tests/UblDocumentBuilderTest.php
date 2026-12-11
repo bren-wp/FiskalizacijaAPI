@@ -578,7 +578,7 @@ final class UblDocumentBuilderTest extends TestCase
     public function testEuropeanVatIdentityAndGlnValidation(): void
     {
         $class=\Brendigo\Fiskalizacija\EuropeanVatIdentity::class;
-        self::assertSame(['AT','BE','DE','DK','EE','FI','LU','PL','PT','SI'],$class::supportedCountries());
+        self::assertSame(['AT','BE','DE','DK','EE','FI','GR','HU','IT','LT','LU','PL','PT','SE','SI','SK'],$class::supportedCountries());
         foreach (['AT'=>'ATU12345675','DE'=>'DE123456788','SI'=>'SI12345679'] as $country=>$vat) {
             $class::assertVat($country,$vat);
             self::assertTrue(true);
@@ -658,7 +658,7 @@ final class UblDocumentBuilderTest extends TestCase
             'PL'=>'1234567891','PT'=>'123456789','RO'=>'12','SE'=>'123456789123','SI'=>'12345678',
             'SK'=>'1234567891','XI'=>'123456789001'];
         self::assertSame(array_keys($formats),$class::viesPrefixes());
-        self::assertSame(['AT','BE','DE','DK','EE','FI','LU','PL','PT','SI'],$class::supportedCountries());
+        self::assertSame(['AT','BE','DE','DK','EE','FI','GR','HU','IT','LT','LU','PL','PT','SE','SI','SK'],$class::supportedCountries());
         foreach ($formats as $prefix=>$number) {
             $class::assertViesFormat($prefix,$prefix.$number);
             foreach ([$prefix.$number.' ',$prefix.'!',strtolower($prefix).$number] as $invalid) {
@@ -770,6 +770,62 @@ final class UblDocumentBuilderTest extends TestCase
                 self::fail('Neispravan VIES odgovor konzultacije mora biti odbijen.');
             } catch (RuntimeException $e) {
                 self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
+    public function testSixAdditionalCrossBorderCountriesAndLocalOib(): void
+    {
+        $class=\Brendigo\Fiskalizacija\EuropeanVatIdentity::class;
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach (['GR'=>'EL012345670','HU'=>'HU12345676','IT'=>'IT12345670017','LT'=>'LT123456715','SE'=>'SE556123456701','SK'=>'SK2021234567'] as $country=>$vat) {
+            $class::assertVat($country,$vat);
+            $data=$this->crossBorderData('K');
+            $data['customer']['country']=$country;
+            $data['customer']['vatId']=$vat;
+            $data['deliveryCountry']=$country;
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($builder->buildInvoice($data)));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            self::assertSame($country,$xp->evaluate('string(/*/cac:Delivery/cac:DeliveryLocation/cac:Address/cac:Country/cbc:IdentificationCode)'));
+            self::assertSame($vat,$xp->evaluate('string(/*/cac:AccountingCustomerParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID)'));
+            $pos=$country==='SE'?11:strlen($vat)-1;
+            $invalid=substr_replace($vat,(string)(((int)$vat[$pos]+1)%10),$pos,1);
+            foreach ([$invalid,$vat.' ',strtolower($vat)] as $bad) {
+                try {
+                    $class::assertVat($country,$bad);
+                    self::fail('Neispravan nacionalni VAT mora biti odbijen.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertNotSame('',$e->getMessage());
+                }
+            }
+        }
+        $class::assertVat('LT','LT123456789011');
+        $class::assertVat('HR','HR11111111119');
+        $class::assertOib('11111111119');
+        self::assertNotContains('HR',$class::supportedCountries());
+        foreach (['supplier','customer','operatorOib'] as $field) {
+            $data=$this->data();
+            $data['outOfScope']=true;
+            foreach ($data['lines'] as &$line) {
+                unset($line['vatRate']);
+                $line['vatCategory']='O';
+                $line['vatExemptionReasonCode']='VATEX-EU-O';
+                $line['vatExemptionReason']='Nije predmet PDV-a';
+            }
+            unset($line);
+            if ($field==='operatorOib') {
+                $data[$field]='11111111118';
+            } else {
+                $data[$field]['oib']='11111111118';
+            }
+            try {
+                $builder->buildInvoice($data);
+                self::fail('Neispravan OIB mora biti odbijen i za O profil.');
+            } catch (InvalidArgumentException $e) {
+                self::assertStringContainsString('OIB',$e->getMessage());
             }
         }
     }

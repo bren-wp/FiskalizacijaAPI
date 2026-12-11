@@ -11,7 +11,7 @@ final class EuropeanVatIdentity
     /** @return list<string> */
     public static function supportedCountries(): array
     {
-        return ['AT','BE','DE','DK','EE','FI','LU','PL','PT','SI'];
+        return ['AT','BE','DE','DK','EE','FI','GR','HU','IT','LT','LU','PL','PT','SE','SI','SK'];
     }
 
     /** VIES prefixes, not necessarily ISO address country codes (EL, XI). */
@@ -76,6 +76,13 @@ final class EuropeanVatIdentity
             'LU'=>self::luxembourg($value),
             'PL'=>self::polish($value),
             'PT'=>self::portuguese($value),
+            'GR'=>self::greek($value),
+            'HU'=>self::weightedVat($value,'HU',[9,7,3,1,9,7,3,1],10),
+            'IT'=>self::italian($value),
+            'LT'=>self::lithuanian($value),
+            'SE'=>self::swedish($value),
+            'SK'=>self::slovak($value),
+            'HR'=>self::validOibVat($value),
             default=>false,
         };
         if (!$valid) {
@@ -134,6 +141,107 @@ final class EuropeanVatIdentity
         return ($remainder<2?0:11-$remainder)===(int)$value[10];
     }
 
+    /** HR is supported for local identity validation, not as a foreign K destination. */
+    public static function assertOib(string $value): void
+    {
+        if (preg_match('/^[0-9]{11}$/D',$value)!==1) {
+            throw new InvalidArgumentException('OIB mora sadržavati 11 znamenki.');
+        }
+        if (!self::mod1110($value)) {
+            throw new InvalidArgumentException('Kontrolna znamenka OIB-a nije valjana.');
+        }
+    }
+
+    private static function validOibVat(string $value): bool
+    {
+        return preg_match('/^HR[0-9]{11}$/D',$value)===1 && self::mod1110(substr($value,2));
+    }
+
+    /** ISO 7064 MOD 11,10 for a validated digit string including its check digit. */
+    private static function mod1110(string $digits): bool
+    {
+        if (trim($digits,'0')==='') {
+            return false;
+        }
+        $product=10;
+        $last=strlen($digits)-1;
+        for ($j=0;$j<$last;$j++) {
+            $sum=($product+(int)$digits[$j])%10;
+            $product=2*($sum===0?10:$sum)%11;
+        }
+        return (11-$product)%10===(int)$digits[$last];
+    }
+
+    private static function greek(string $value): bool
+    {
+        // ISO address country GR, VIES VAT prefix EL.
+        if (preg_match('/^EL[0-9]{9}$/D',$value)!==1 || substr($value,2,8)==='00000000') {
+            return false;
+        }
+        return self::weightedSum(substr($value,2),[256,128,64,32,16,8,4,2])%11%10===(int)$value[10];
+    }
+
+    /** Luhn with the rightmost digit unweighted. */
+    private static function luhn(string $digits): bool
+    {
+        $sum=0;
+        $double=false;
+        for ($j=strlen($digits)-1;$j>=0;$j--) {
+            $digit=(int)$digits[$j]*($double?2:1);
+            $sum+=($digit>9?$digit-9:$digit);
+            $double=!$double;
+        }
+        return $sum%10===0;
+    }
+
+    private static function italian(string $value): bool
+    {
+        if (preg_match('/^IT[0-9]{11}$/D',$value)!==1 || substr($value,2,7)==='0000000') {
+            return false;
+        }
+        $office=(int)substr($value,9,3);
+        return (($office>=1 && $office<=201) || in_array($office,[888,999],true)) && self::luhn(substr($value,2));
+    }
+
+    private static function lithuanian(string $value): bool
+    {
+        if (preg_match('/^LT(?:[0-9]{7}1[0-9]|[0-9]{10}1[0-9])$/D',$value)!==1) {
+            return false;
+        }
+        $digits=substr($value,2);
+        $length=strlen($digits)-1;
+        $sum=0;
+        $retry=0;
+        for ($j=0;$j<$length;$j++) {
+            $sum+=(int)$digits[$j]*($j%9+1);
+            $retry+=(int)$digits[$j]*(($j+2)%9+1);
+        }
+        $check=$sum%11;
+        if ($check===10) {
+            $check=$retry%11;
+        }
+        return $check%10===(int)$digits[$length];
+    }
+
+    private static function swedish(string $value): bool
+    {
+        return preg_match('/^SE[0-9]{10}01$/D',$value)===1
+            && substr($value,2,10)!=='0000000000' && self::luhn(substr($value,2,10));
+    }
+
+    private static function slovak(string $value): bool
+    {
+        if (preg_match('/^SK[1-9][0-9][234789][0-9]{7}$/D',$value)!==1) {
+            return false;
+        }
+        // Streaming decimal remainder is also safe on 32-bit PHP.
+        $remainder=0;
+        for ($j=2;$j<12;$j++) {
+            $remainder=($remainder*10+(int)$value[$j])%11;
+        }
+        return $remainder===0;
+    }
+
     private static function slovenian(string $value): bool
     {
         if (!preg_match('/^SI[1-9][0-9]{7}$/D',$value)) {
@@ -151,12 +259,7 @@ final class EuropeanVatIdentity
         if (!preg_match('/^DE[1-9][0-9]{8}$/D',$value)) {
             return false;
         }
-        $product=10;
-        for ($i=2;$i<10;$i++) {
-            $sum=((int)$value[$i]+$product)%10;
-            $product=2*($sum===0?10:$sum)%11;
-        }
-        return (11-$product)%10===(int)$value[10];
+        return self::mod1110(substr($value,2));
     }
 
     private static function austrian(string $value): bool

@@ -70,9 +70,7 @@ final class UblDocumentBuilder
         $parent = self::add($root, 'cac', $type);
         $party = self::add($parent, 'cac', 'Party');
         $oib = self::string($data, 'oib');
-        if (!preg_match('/^[0-9]{11}$/D', $oib)) {
-            throw new InvalidArgumentException('OIB mora imati 11 znamenki.');
-        }
+        EuropeanVatIdentity::assertOib($oib);
         self::add($party, 'cbc', 'EndpointID', $oib, ['schemeID'=>'9934']);
         if ($outOfScope) {
             // The official special-case seller identification uses EndpointID or PartyIdentification.
@@ -230,7 +228,9 @@ final class UblDocumentBuilder
         }
         $supplier = self::party($root, 'AccountingSupplierParty', $data['supplier'],$outOfScope);
         $seller = self::add($supplier, 'cac', 'SellerContact');
-        self::add($seller, 'cbc', 'ID', self::string($data, 'operatorOib'));
+        $operatorOib=self::string($data,'operatorOib');
+        EuropeanVatIdentity::assertOib($operatorOib);
+        self::add($seller, 'cbc', 'ID', $operatorOib);
         self::add($seller, 'cbc', 'Name', self::string($data, 'operatorName'));
         if ($crossBorder===null) {
             self::party($root, 'AccountingCustomerParty', $data['customer'],$outOfScope);

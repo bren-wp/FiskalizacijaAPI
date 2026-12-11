@@ -59,17 +59,7 @@ final class F2ReportingBuilder
 
     private static function oib(string $value): void
     {
-        if (!preg_match('/^[0-9]{11}$/D',$value)) {
-            throw new InvalidArgumentException('OIB mora sadržavati 11 znamenki.');
-        }
-        $a=10;
-        for ($i=0;$i<10;$i++) {
-            $a=($a+(int)$value[$i])%10;
-            $a=($a===0?10:$a)*2%11;
-        }
-        if ((11-$a)%10 !== (int)$value[10]) {
-            throw new InvalidArgumentException('Kontrolna znamenka OIB-a nije valjana.');
-        }
+        EuropeanVatIdentity::assertOib($value);
     }
 
     /** Local input checks mirror the pinned eReporting XSD before DOM creation and signing. */

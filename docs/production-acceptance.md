@@ -38,3 +38,5 @@ K/G dopuna: K podržava SI/AT/DE, G CH; fiksne i postotne UBL prilagodbe impleme
 VIES: sintaktički katalog 27 EU + XI prefiksa i eksplicitni HTTPS checkVat klijent implementirani; lokalni parser testovi ne dokazuju stvarnu registraciju niti interoperabilnost. Službeni WSDL nije preuzet, stvarna autorizirana provjera i checkVatApprox potvrda konzultacije preostaju. K UBL podržane države ostaju AT/DE/SI. O/K/G F2 blokada ostaje.
 
 VIES nastavak: proširena lokalna kontrolna znamenka za 10 K država i ograničeni checkVatApprox s identifikatorom konzultacije. Službeni WSDL i ovlaštena live interoperabilnost ostaju blokade; nema automatskog F2 slanja. Potpuna nacionalna pokrivenost i svi posebni režimi ostaju nepotvrđeni.
+
+VAT nastavak: 16 stranih K odredišta (dodani GR/HU/IT/LT/SE/SK) i zasebna lokalna HR provjera, zajednički OIB checksum prije UBL generiranja, F2 mapiranja i eIzvještavanja. Čeka novi CI. Preostali nacionalni algoritmi i posebne varijante, službeni VIES WSDL/live provjera, O/K/G F2 mapiranje, posebni HR režimi i EDUC ostaju blokade.

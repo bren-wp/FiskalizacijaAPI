@@ -130,6 +130,11 @@ final class UblFiscalizationMapper
             || self::value($xp,$from,'cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode') !== 'HR') {
             throw new RuntimeException('Podržane su jednoznačne domaće PDV stranke.');
         }
+        try {
+            EuropeanVatIdentity::assertOib($m[1]);
+        } catch (\InvalidArgumentException $e) {
+            throw new RuntimeException('Neispravan OIB UBL stranke.',0,$e);
+        }
         self::add($to,'oibPorezniBroj',$m[1]);
     }
 
@@ -284,7 +289,13 @@ final class UblFiscalizationMapper
         $supplier=self::one($xp,$root,'cac:AccountingSupplierParty');
         $issuer=self::add($out,'Izdavatelj');
         self::party($xp,$supplier,$issuer);
-        self::fields($xp,$supplier,$issuer,['oibOperatera'=>'cac:SellerContact/cbc:ID']);
+        $operatorOib=self::value($xp,$supplier,'cac:SellerContact/cbc:ID');
+        try {
+            EuropeanVatIdentity::assertOib($operatorOib);
+        } catch (\InvalidArgumentException $e) {
+            throw new RuntimeException('Neispravan OIB UBL operatera.',0,$e);
+        }
+        self::add($issuer,'oibOperatera',$operatorOib);
         self::party($xp,self::one($xp,$root,'cac:AccountingCustomerParty'),self::add($out,'Primatelj'));
         foreach ($xp->query('./cac:PaymentMeans',$root) as $payment) {
             if (self::value($xp,$payment,'cbc:PaymentMeansCode') !== '30') {
