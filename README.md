@@ -13,10 +13,6 @@ PHP biblioteka za integraciju hrvatske fiskalizacije u poslovne aplikacije, s ci
 - 📱 JIR i QR kod za provjeru računa.
 - 🔗 F2.0: lokalna UBL/XSD i HR Schematron validacija, ograničeni generator računa i odobrenja, RSA XAdES potpis i SOAP klijent za službene F2 operacije. Stvarni EDUC prihvat i potpuna produkcijska sukladnost nisu potvrđeni.
 
-## Javni PHP API
-
-Namespace: Brendigo\Fiskalizacija. Composer paket: brendigo/fiskalizacija. Postojeće integracije moraju ažurirati PHP use deklaracije; stari namespace nije registriran kao alias.
-
 ## Instalacija iz izvornog koda
 
 ```bash
