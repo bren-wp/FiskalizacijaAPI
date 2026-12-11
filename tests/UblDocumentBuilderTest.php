@@ -112,6 +112,56 @@ final class UblDocumentBuilderTest extends TestCase
         self::assertSame(0,\Brendigo\Fiskalizacija\HrVatAmounts::vatCents(200,0));
     }
 
+    public function testExemptionAndReverseChargeRemainSeparateFromZeroRate(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $data=$this->data();
+        $base=['name'=>'Test','quantity'=>1,'unitPriceCents'=>100,'vatRate'=>0,'unitCode'=>'H87','kpd'=>'01.11.11'];
+        $data['lines'][]=$base+['vatCategory'=>'Z'];
+        $data['lines'][]=$base+['vatCategory'=>'E','vatExemptionReasonCode'=>'VATEX-EU-132','vatExemptionReason'=>'Oslobođenje PDV-a'];
+        $data['lines'][]=$base+['vatCategory'=>'AE','vatExemptionReasonCode'=>'VATEX-EU-AE','vatExemptionReason'=>'Prijenos porezne obveze'];
+        foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($xml));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+            self::assertSame(5,$xp->query('/*/cac:TaxTotal/cac:TaxSubtotal')->length);
+            foreach (['Z','E','AE'] as $category) {
+                $path='/*/cac:TaxTotal/cac:TaxSubtotal[cac:TaxCategory/cbc:ID="'.$category.'"]';
+                self::assertSame('1.00',$xp->evaluate('string('.$path.'/cbc:TaxableAmount)'));
+                self::assertSame('0.00',$xp->evaluate('string('.$path.'/cbc:TaxAmount)'));
+            }
+            self::assertSame('11.29',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:PayableAmount)'));
+        }
+    }
+
+    public function testExemptionRejectsMissingWrongOrConflictingReason(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach ([
+            ['vatRate'=>0,'vatCategory'=>'AE','vatExemptionReasonCode'=>'VATEX-EU-132','vatExemptionReason'=>'Test'],
+            ['vatRate'=>0,'vatCategory'=>'E','vatExemptionReasonCode'=>'VATEX-EU-AE','vatExemptionReason'=>'Test'],
+            ['vatRate'=>0,'vatCategory'=>'AE','vatExemptionReasonCode'=>'VATEX-EU-AE'],
+            ['vatRate'=>0,'vatCategory'=>'E','vatExemptionReasonCode'=>'VATEX-EU-132','vatExemptionReason'=>"A\0B"],
+        ] as $changes) {
+            $data=$this->data();
+            $data['lines'][0]=array_replace($data['lines'][0],$changes);
+            try {
+                $builder->buildInvoice($data);
+                self::fail('Nepodržani razlog mora biti odbijen.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+        $data=$this->data();
+        foreach (['Prvi razlog','Drugi razlog'] as $reason) {
+            $data['lines'][]=array_replace($data['lines'][0],['vatRate'=>0,'vatCategory'=>'E','vatExemptionReasonCode'=>'VATEX-EU-132','vatExemptionReason'=>$reason]);
+        }
+        $this->expectException(InvalidArgumentException::class);
+        $builder->buildInvoice($data);
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

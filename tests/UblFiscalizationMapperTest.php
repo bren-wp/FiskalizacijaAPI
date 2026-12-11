@@ -111,6 +111,50 @@ final class UblFiscalizationMapperTest extends TestCase
         }
     }
 
+    public function testExemptionAndReverseChargeReasonsMapToBothF2Contracts(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $base=['name'=>'Test','quantity'=>1,'unitPriceCents'=>100,'vatRate'=>0,'unitCode'=>'H87','kpd'=>'01.11.11'];
+        $data['lines'][]=$base+['vatCategory'=>'Z'];
+        $data['lines'][]=$base+['vatCategory'=>'E','vatExemptionReasonCode'=>'VATEX-EU-132','vatExemptionReason'=>'Oslobođenje PDV-a'];
+        $data['lines'][]=$base+['vatCategory'=>'AE','vatExemptionReasonCode'=>'VATEX-EU-AE','vatExemptionReason'=>'Prijenos porezne obveze'];
+        $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach ([
+            'eFiskalizacija'=>$mapper->prepare([$ubl],'I','exempt-1',false,$key,$pem),
+            'eIzvjestavanje'=>$mapper->prepareUnissuedSupply([$ubl],'exempt-2',false,$key,$pem),
+        ] as $namespace=>$soap) {
+            \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+            $doc=new DOMDocument();
+            self::assertTrue($doc->loadXML($soap));
+            $xp=new DOMXPath($doc);
+            $xp->registerNamespace('f','http://www.porezna-uprava.gov.hr/fin/2024/types/'.$namespace);
+            self::assertSame(5,$xp->query('//f:RaspodjelaPdv')->length);
+            foreach (['E'=>['VATEX-EU-132','Oslobođenje PDV-a'],'AE'=>['VATEX-EU-AE','Prijenos porezne obveze']] as $category=>[$code,$reason]) {
+                $p='//f:RaspodjelaPdv[f:kategorijaPdv="'.$category.'"]';
+                self::assertSame($code,$xp->evaluate('string('.$p.'/f:razlogOslobodenja)'));
+                self::assertSame($reason,$xp->evaluate('string('.$p.'/f:tekstRazlogaOslobodenja)'));
+                self::assertSame('0.00',$xp->evaluate('string('.$p.'/f:iznosPoreza)'));
+            }
+            self::assertSame('11.29',$xp->evaluate('string(//f:iznosSPdv)'));
+        }
+        $doc=new DOMDocument();
+        self::assertTrue($doc->loadXML($ubl));
+        $xp=new DOMXPath($doc);
+        $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+        $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $line=$xp->query('//cac:ClassifiedTaxCategory[cbc:ID="AE"]/cbc:TaxExemptionReason')->item(0);
+        self::assertInstanceOf(DOMElement::class,$line);
+        $line->textContent='Drugi razlog';
+        $this->expectException(RuntimeException::class);
+        $mapper->prepare([$doc->saveXML()],'I','exempt-invalid',false,$key,$pem);
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');

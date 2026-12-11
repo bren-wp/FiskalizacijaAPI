@@ -1,6 +1,6 @@
 # Generiranje UBL 2.1 dokumenata
 
-UblDocumentBuilder podržava ograničeni profil domaćih EUR računa (380) i odobrenja (381), za PDV kategoriju S sa stopama 5, 13 i 25 % te eksplicitnu kategoriju Z s 0 %. Iznosi se računaju u cijelim centima, PDV se zaokružuje po poreznoj skupini. Količine su pozitivni cijeli brojevi ili decimalni nizovi s najviše tri decimale (do 100000); cijene su pozitivne u centima. Neto stavke zaokružuje se na cent metodom half-up prije grupiranja PDV-a. PHP float ulaz nije dopušten. Odobrenje ima pozitivne iznose i obveznu referencu izvornog računa.
+UblDocumentBuilder podržava ograničeni profil domaćih EUR računa (380) i odobrenja (381), za PDV kategoriju S sa stopama 5, 13 i 25 % te eksplicitne kategorije Z, E i AE s 0 %. Iznosi se računaju u cijelim centima, PDV se zaokružuje po poreznoj skupini. Količine su pozitivni cijeli brojevi ili decimalni nizovi s najviše tri decimale (do 100000); cijene su pozitivne u centima. Neto stavke zaokružuje se na cent metodom half-up prije grupiranja PDV-a. PHP float ulaz nije dopušten. Odobrenje ima pozitivne iznose i obveznu referencu izvornog računa.
 
 Instancirajte HrSchematronValidator s lokalnim Java/Saxon HE runtimeom i proslijedite ga konstruktoru UblDocumentBuilder. Metode buildInvoice(array $data) i buildCreditNote(array $data) vraćaju XML tek nakon XSD i HR Schematron provjere.
 
@@ -13,4 +13,7 @@ Ulazna polja:
 
 Ovo nije opći EN16931 generator: nema predujmova, drugih poreznih kategorija, popusta, troškova, posebnih poreznih režima, količina iznad tri decimale, drugih valuta ni potpisivanja. Provjerite poslovni smisao, IBAN i stvarne identitete stranaka u pozivajućoj aplikaciji. Ne šalje dokumente prema Poreznoj upravi niti AMS/MPS-u.
 
-Kategorija Z/HR:Z nije oslobođenje E, prijenos porezne obveze AE ili neoporeziva prodaja O. Pozivatelj mora utvrditi pravnu osnovu primjene nulte stope; generator ne klasificira robu ili usluge automatski. Mješoviti S/Z dokumenti imaju zasebne porezne skupine, uz nulti iznos PDV-a skupine Z. Oslobođenja i drugi režimi ostaju nepodržani.
+Kategorija Z/HR:Z nije oslobođenje E, prijenos porezne obveze AE ili neoporeziva prodaja O. Pozivatelj mora utvrditi pravnu osnovu primjene nulte stope; generator ne klasificira robu ili usluge automatski. Mješoviti S/Z dokumenti imaju zasebne porezne skupine, uz nulti iznos PDV-a skupine Z. Ostali režimi ostaju nepodržani.
+
+
+Za ograničene E/HR:E i AE/HR:AE profile navedite vatRate=0, vatCategory, vatExemptionReasonCode i vatExemptionReason na svakoj stavci. E podržava VATEX-EU-132 i VATEX-EU-132-1A do 1Q; AE zahtijeva VATEX-EU-AE. Tekst i kod moraju biti jednaki unutar iste kategorije, jer se u F2 ugovoru prenose na razini porezne skupine. Nema automatskog određivanja prava na oslobođenje ili prijenos porezne obveze. S, Z, E i AE imaju odvojene osnovice, a E i AE nulti iznos PDV-a. Drugi VATEX kodovi, tekstualni razlozi bez koda, različiti razlozi unutar kategorije i ostali porezni režimi nisu podržani u ovom ograničenom profilu.

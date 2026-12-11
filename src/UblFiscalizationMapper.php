@@ -11,7 +11,7 @@ use DateTimeZone;
 use OpenSSLAsymmetricKey;
 use RuntimeException;
 
-/** Mapiranje ograničenog domaćeg EUR/S/Z profila bez gubitka poreznih iznosa. */
+/** Mapiranje ograničenog domaćeg EUR/S/Z/E/AE profila bez gubitka poreznih iznosa. */
 final class UblFiscalizationMapper
 {
     private const NS = 'http://www.porezna-uprava.gov.hr/fin/2024/types/eFiskalizacija';
@@ -93,20 +93,26 @@ final class UblFiscalizationMapper
         self::add($to,'oibPorezniBroj',$m[1]);
     }
 
-    private static function rate(DOMXPath $xp, DOMElement $cat): int
+    private static function taxProfile(DOMXPath $xp,DOMElement $cat): array
     {
-        $rate = self::value($xp,$cat,'cbc:Percent');
+        $rate=self::value($xp,$cat,'cbc:Percent');
         if (!preg_match('/^(0|5|13|25)(?:\.0{1,10})?$/D',$rate,$parts)) {
             throw new RuntimeException('Nepodržana stopa PDV-a.');
         }
-        [$category,$hrCode]=HrVatAmounts::category((int)$parts[1]);
-        if (self::value($xp,$cat,'cbc:ID') !== $category
-            || self::value($xp,$cat,'cbc:Name') !== $hrCode
-            || self::value($xp,$cat,'cac:TaxScheme/cbc:ID') !== 'VAT'
-            || $xp->query('./cbc:TaxExemptionReason | ./cbc:TaxExemptionReasonCode',$cat)->length !== 0) {
-            throw new RuntimeException('Nepodržana porezna kategorija ili stopa.');
+        $rate=(int)$parts[1];
+        $category=self::value($xp,$cat,'cbc:ID');
+        $code=$xp->query('./cbc:TaxExemptionReasonCode',$cat)->length===0?null:self::value($xp,$cat,'cbc:TaxExemptionReasonCode');
+        $reason=$xp->query('./cbc:TaxExemptionReason',$cat)->length===0?null:self::value($xp,$cat,'cbc:TaxExemptionReason');
+        try {
+            [$category,$hrCode]=HrVatAmounts::category($rate,$category);
+            [$code,$reason]=HrVatAmounts::exemption($category,$code,$reason);
+        } catch (\InvalidArgumentException $e) {
+            throw new RuntimeException('Nepodržana porezna kategorija ili razlog oslobođenja.',0,$e);
         }
-        return (int)$parts[1];
+        if (self::value($xp,$cat,'cbc:Name')!==$hrCode || self::value($xp,$cat,'cac:TaxScheme/cbc:ID')!=='VAT') {
+            throw new RuntimeException('Nepodudarna HR porezna oznaka.');
+        }
+        return [$rate,$category,$hrCode,$code,$reason];
     }
 
     public function prepare(array $documents,string $direction,string $id,bool $copy,OpenSSLAsymmetricKey $key,string $certificate): string
@@ -202,24 +208,31 @@ final class UblFiscalizationMapper
             throw new RuntimeException('Nedosljedni ukupni iznosi.');
         }
         $groups=[];
+        $profiles=[];
         $sumTax=0;
         foreach ($xp->query('./cac:TaxSubtotal',$tax) as $sub) {
             $cat=self::one($xp,$sub,'cac:TaxCategory');
-            $rate=self::rate($xp,$cat);
-            if (isset($groups[$rate])) {
+            $profile=self::taxProfile($xp,$cat);
+            [$rate,$category,$hrCode,$code,$reason]=$profile;
+            $group=$category.':'.$rate;
+            if (isset($groups[$group])) {
                 throw new RuntimeException('Duplicirana porezna skupina.');
             }
             $target=self::add($out,'RaspodjelaPdv');
-            [$category,$hrCode]=HrVatAmounts::category($rate);
             self::add($target,'kategorijaPdv',$category);
             $base=self::money($xp,$sub,$target,'oporeziviIznos','cbc:TaxableAmount');
             $amount=self::money($xp,$sub,$target,'iznosPoreza','cbc:TaxAmount');
             self::add($target,'stopa',(string)$rate);
+            if ($code!==null) {
+                self::add($target,'razlogOslobodenja',$code);
+                self::add($target,'tekstRazlogaOslobodenja',$reason);
+            }
             self::add($target,'hrOznakaKategorijaPdv',$hrCode);
             if ($amount!==HrVatAmounts::vatCents($base,$rate)) {
                 throw new RuntimeException('Nedosljedan PDV skupine.');
             }
-            $groups[$rate]=$base;
+            $groups[$group]=$base;
+            $profiles[$group]=$profile;
             $sumTax+=$amount;
         }
         $lines=[];
@@ -239,8 +252,12 @@ final class UblFiscalizationMapper
                 throw new RuntimeException('Nedosljedna cijena stavke.');
             }
             $item=self::one($xp,$line,'cac:Item');
-            $rate=self::rate($xp,self::one($xp,$item,'cac:ClassifiedTaxCategory'));
-            [$category,$hrCode]=HrVatAmounts::category($rate);
+            $profile=self::taxProfile($xp,self::one($xp,$item,'cac:ClassifiedTaxCategory'));
+            [$rate,$category,$hrCode]=$profile;
+            $group=$category.':'.$rate;
+            if (($profiles[$group]??null)!==$profile) {
+                throw new RuntimeException('Porezna oznaka ili razlog stavke ne odgovara poreznoj skupini.');
+            }
             self::add($target,'artiklKategorijaPdv',$category);
             self::add($target,'artiklStopaPdv',(string)$rate);
             self::fields($xp,$item,$target,['artiklNaziv'=>'cbc:Name']);
@@ -254,11 +271,11 @@ final class UblFiscalizationMapper
             self::add($class,'identifikatorKlasifikacije',$code->textContent);
             self::add($class,'identifikatorSheme','CG');
             // Bound the running group total by the already authenticated monetary profile.
-            $prior=$lines[$rate]??0;
-            if (!isset($groups[$rate]) || $lineNet>$groups[$rate]-$prior) {
+            $prior=$lines[$group]??0;
+            if (!isset($groups[$group]) || $lineNet>$groups[$group]-$prior) {
                 throw new RuntimeException('Stavke prekoračuju poreznu osnovicu skupine.');
             }
-            $lines[$rate]=$prior+$lineNet;
+            $lines[$group]=$prior+$lineNet;
         }
         ksort($lines);
         ksort($groups);

@@ -7,7 +7,7 @@ use DOMDocument;
 use DOMElement;
 use InvalidArgumentException;
 
-/** Domaći EUR račun ili odobrenje, PDV kategorije S/Z, cijene u centima. */
+/** Domaći EUR račun ili odobrenje, PDV kategorije S/Z/E/AE, cijene u centima. */
 final class UblDocumentBuilder
 {
     private const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
@@ -84,13 +84,17 @@ final class UblDocumentBuilder
         return $parent;
     }
 
-    private static function category(DOMElement $parent, string $name, int $rate): void
+    private static function category(DOMElement $parent, string $name, int $rate,string $category,?string $code,?string $reason): void
     {
         $cat = self::add($parent, 'cac', $name);
-        [$category,$hrCode]=HrVatAmounts::category($rate);
+        [$category,$hrCode]=HrVatAmounts::category($rate,$category);
         self::add($cat, 'cbc', 'ID', $category);
         self::add($cat, 'cbc', 'Name', $hrCode);
         self::add($cat, 'cbc', 'Percent', (string)$rate);
+        if ($code!==null) {
+            self::add($cat,'cbc','TaxExemptionReasonCode',$code);
+            self::add($cat,'cbc','TaxExemptionReason',$reason);
+        }
         self::add(self::add($cat, 'cac', 'TaxScheme'), 'cbc', 'ID', 'VAT');
     }
 
@@ -141,38 +145,45 @@ final class UblDocumentBuilder
             }
             $price = self::integer($line, 'unitPriceCents', 1, 100000000);
             $rate = self::integer($line, 'vatRate', 0, 25);
-            [$category]=HrVatAmounts::category($rate);
-            // Existing callers default to S; a zero-rated supply requires explicit classification.
             $declared=array_key_exists('vatCategory',$line)?$line['vatCategory']:'S';
-            if ($declared!==$category || array_key_exists('vatExemptionReason',$line)
-                || array_key_exists('vatExemptionReasonCode',$line)) {
-                throw new InvalidArgumentException('Neispravna ili nepodržana kombinacija kategorije i stope PDV-a.');
+            if (!is_string($declared)) {
+                throw new InvalidArgumentException('Porezna kategorija mora biti izričita oznaka.');
+            }
+            [$category]=HrVatAmounts::category($rate,$declared);
+            if (in_array($category,['S','Z'],true) && (array_key_exists('vatExemptionReason',$line) || array_key_exists('vatExemptionReasonCode',$line))) {
+                throw new InvalidArgumentException('Kategorija S/Z ne smije sadržavati razlog oslobođenja.');
+            }
+            [$code,$reason]=HrVatAmounts::exemption($category,$line['vatExemptionReasonCode']??null,$line['vatExemptionReason']??null);
+            $group=$category.':'.$rate;
+            $meta=[$rate,$category,$code,$reason];
+            if (isset($groups[$group]) && $groups[$group]['meta']!==$meta) {
+                throw new InvalidArgumentException('Razlozi oslobođenja unutar porezne skupine moraju biti jednaki.');
             }
             $total = HrVatAmounts::lineCents($quantity,$price);
             $net += $total;
-            $groups[$rate] = ($groups[$rate] ?? 0) + $total;
-            $calculated[] = [$line,$quantity,$price,$rate,$total];
+            $groups[$group]=['meta'=>$meta,'base'=>($groups[$group]['base']??0)+$total];
+            $calculated[] = [$line,$quantity,$price,$rate,$total,$category,$code,$reason];
         }
         $taxTotal = 0;
         $taxes = [];
-        foreach ($groups as $rate=>$subtotal) {
-            $taxes[$rate] = HrVatAmounts::vatCents($subtotal,$rate);
-            $taxTotal += $taxes[$rate];
+        foreach ($groups as $group=>$entry) {
+            $taxes[$group]=HrVatAmounts::vatCents($entry['base'],$entry['meta'][0]);
+            $taxTotal+=$taxes[$group];
         }
         $tax = self::add($root, 'cac', 'TaxTotal');
         self::amount($tax, 'TaxAmount', $taxTotal);
-        foreach ($groups as $rate=>$subtotal) {
+        foreach ($groups as $group=>$entry) {
             $sub = self::add($tax, 'cac', 'TaxSubtotal');
-            self::amount($sub, 'TaxableAmount', $subtotal);
-            self::amount($sub, 'TaxAmount', $taxes[$rate]);
-            self::category($sub, 'TaxCategory', $rate);
+            self::amount($sub, 'TaxableAmount', $entry['base']);
+            self::amount($sub, 'TaxAmount', $taxes[$group]);
+            self::category($sub,'TaxCategory',...$entry['meta']);
         }
         $monetary = self::add($root, 'cac', 'LegalMonetaryTotal');
         self::amount($monetary, 'LineExtensionAmount', $net);
         self::amount($monetary, 'TaxExclusiveAmount', $net);
         self::amount($monetary, 'TaxInclusiveAmount', $net+$taxTotal);
         self::amount($monetary, 'PayableAmount', $net+$taxTotal);
-        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total]) {
+        foreach ($calculated as $i=>[$line,$quantity,$price,$rate,$total,$category,$code,$reason]) {
             $node = self::add($root, 'cac', $type.'Line');
             self::add($node, 'cbc', 'ID', (string)($i+1));
             self::add($node, 'cbc', $credit ? 'CreditedQuantity' : 'InvoicedQuantity', HrVatAmounts::quantityText($quantity), ['unitCode'=>self::string($line,'unitCode')]);
@@ -180,7 +191,7 @@ final class UblDocumentBuilder
             $item = self::add($node, 'cac', 'Item');
             self::add($item, 'cbc', 'Name', self::string($line, 'name'));
             self::add(self::add($item, 'cac', 'CommodityClassification'), 'cbc', 'ItemClassificationCode', self::string($line,'kpd'), ['listID'=>'CG']);
-            self::category($item, 'ClassifiedTaxCategory', $rate);
+            self::category($item, 'ClassifiedTaxCategory', $rate,$category,$code,$reason);
             self::amount(self::add($node, 'cac', 'Price'), 'PriceAmount', $price);
         }
         $xml = $doc->saveXML();

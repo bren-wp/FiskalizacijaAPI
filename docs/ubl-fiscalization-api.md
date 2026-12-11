@@ -1,6 +1,6 @@
 # UBL → F2 fiskalizacija
 
-`UblFiscalizationMapper($hrValidator)->prepare($documents, $direction, $id, $copy, $key, $certificate)` priprema i potpisuje 1–100 UBL dokumenata. I = izlazni, U = ulazni. Pozivatelj određuje smjer, jedinstveni identifikator i indikator kopije. Izvorni UBL prolazi XSD i HR Schematron; iznosi se provjeravaju u centima. Podržan je ograničen domaći EUR profil 380/381, PDV S 5/13/25 i Z/HR:Z 0, pozitivne količine do tri decimale (najviše 999999.999), KPD CG i bankovni prijenos. Ne podržava druge porezne kategorije, popuste, troškove, predujmove, osnovne količine ni UBL proširenja; odbija ih prije slanja. Potpisani SOAP prolazi službenu F2 XSD i kriptografsku provjeru. Metoda ne šalje podatke. Stvarni EDUC prihvat i potpuna EN16931 sukladnost nisu potvrđeni. Izvor: službeni eFiskalizacija XSD u resources/f2/contracts.
+`UblFiscalizationMapper($hrValidator)->prepare($documents, $direction, $id, $copy, $key, $certificate)` priprema i potpisuje 1–100 UBL dokumenata. I = izlazni, U = ulazni. Pozivatelj određuje smjer, jedinstveni identifikator i indikator kopije. Izvorni UBL prolazi XSD i HR Schematron; iznosi se provjeravaju u centima. Podržan je ograničen domaći EUR profil 380/381, PDV S 5/13/25 i Z/HR:Z, E/HR:E, AE/HR:AE 0, pozitivne količine do tri decimale (najviše 999999.999), KPD CG i bankovni prijenos. Ne podržava druge porezne kategorije, popuste, troškove, predujmove, osnovne količine ni UBL proširenja; odbija ih prije slanja. Potpisani SOAP prolazi službenu F2 XSD i kriptografsku provjeru. Metoda ne šalje podatke. Stvarni EDUC prihvat i potpuna EN16931 sukladnost nisu potvrđeni. Izvor: službeni eFiskalizacija XSD u resources/f2/contracts.
 
 ## Isporuka za koju nije izdan eRačun
 
@@ -9,3 +9,6 @@
 Generator i mapper koriste isti HrVatAmounts za cjelobrojni izračun neto stavke i PDV-a po skupini. Djelomične količine zaokružuju neto stavke half-up na cent; fiskalizacija i eIzvještavanje prenose točnu decimalnu količinu bez float pretvorbe. Ostale porezne kategorije i decimalne cijene iznad dvije decimale nisu uključene u ovaj profil.
 
 Mapper provjerava međusobno podudaranje EN kategorije, HR oznake i stope PDV-a na svakoj stavci i poreznoj skupini. Z zahtijeva HR:Z i nultu stopu; iznos poreza mora biti nula. Ne pretvara E/AE/O ili druge kategorije u Z. Obje SOAP operacije zadržavaju zasebnu poreznu osnovicu i izvorne oznake kategorije. Primjena nulte stope zahtijeva pravnu provjeru integratora.
+
+
+E i AE zahtijevaju isti eksplicitni VATEX kod i tekst na stavci i pripadajućoj skupini (ograničeni profil iz ubl-api.md). Mapper provjerava identičnost, izdvaja skupine prema kategoriji i stopi te prenosi razlogOslobodenja i tekstRazlogaOslobodenja prije HR oznake u oba F2 ugovora. F2 stavke ne imaju zasebna polja za te razloge. Nema gubitka različitih razloga: nepodudarni ulaz se odbija. Pravna primjenjivost i stvarni EDUC prihvat nisu potvrđeni.

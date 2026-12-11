@@ -5,7 +5,7 @@ namespace Brendigo\Fiskalizacija;
 
 use InvalidArgumentException;
 
-/** Bounded fixed-point arithmetic for the positive domestic EUR/S/Z profile. */
+/** Bounded fixed-point arithmetic for the positive domestic EUR/S/Z/E/AE profile. */
 final class HrVatAmounts
 {
     /** Positive quantities, at most six integral and three fractional digits. */
@@ -41,14 +41,37 @@ final class HrVatAmounts
         return intdiv($milli*$unitPriceCents+500,1000);
     }
 
-    /** The supported subset has one category per rate. Zero is never inferred as an exemption. */
-    public static function category(int $rate): array
+    /** Zero rate, exemption and reverse charge must never share a tax group. */
+    public static function category(int $rate,?string $declared=null): array
     {
-        return match ($rate) {
-            0=>['Z','HR:Z'],
-            5,13,25=>['S','HR:PDV'.$rate],
-            default=>throw new InvalidArgumentException('Nepodržana stopa PDV-a.'),
-        };
+        $declared??=$rate===0?'Z':'S';
+        if ($declared==='S' && in_array($rate,[5,13,25],true)) {
+            return ['S','HR:PDV'.$rate];
+        }
+        if ($rate===0 && in_array($declared,['Z','E','AE'],true)) {
+            return [$declared,'HR:'.$declared];
+        }
+        throw new InvalidArgumentException('Neispravna ili nepodržana kombinacija kategorije i stope PDV-a.');
+    }
+
+    /** Explicit limited VATEX profile; no automatic legal classification. */
+    public static function exemption(string $category,mixed $code,mixed $reason): array
+    {
+        if (in_array($category,['S','Z'],true)) {
+            if ($code!==null || $reason!==null) {
+                throw new InvalidArgumentException('Kategorija S/Z ne smije sadržavati razlog oslobođenja.');
+            }
+            return [null,null];
+        }
+        if (!is_string($code) || !is_string($reason) || trim($reason)==='' || trim($reason)!==$reason
+            || strlen($reason)>4096
+            || preg_match('/\A[\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]{1,1024}\z/uD',$reason)!==1
+            || ($category==='AE' && $code!=='VATEX-EU-AE')
+            || ($category==='E' && !preg_match('/^VATEX-EU-132(?:-1[A-Q])?$/D',$code))
+            || !in_array($category,['E','AE'],true)) {
+            throw new InvalidArgumentException('Nedostaje ili nije podržan VATEX kod i tekst razloga oslobođenja.');
+        }
+        return [$code,$reason];
     }
 
     public static function vatCents(int $base,int $rate): int
