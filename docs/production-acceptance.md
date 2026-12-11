@@ -30,3 +30,5 @@ Neovisna kontrolna CRL pohrana detektira rollback cachea, uz zaseban backup life
 Vanjski monotonički PKI protokol i referentni CLI autoritet dostupni su; lokalni procesni testovi ne zamjenjuju izdvojeni produkcijski host. F1/F2/MPS sada zahtijevaju TLS opoziv tijekom handshaka. EV TLS, potpuna AS4 razmjena, porezni/UBL profili, eReporting, ETSI, stvarni EDUC, fizički power-loss i potpuni audit ostaju blokade. Službeni responderi bez staplinga bit će blokirani; nije dokazana njihova kompatibilnost. Ne objavljivati stabilno izdanje prije verifikacije.
 
 O identitet: pregledana tehnička specifikacija Porezne uprave, dokument 222, odjeljci 3.1.3.10–11. Alternativa izdavatelja kod O dokumentnog troška postoji; primatelj i eIzvještavanje nisu potvrđeni. O/HR:O prilagodbe ostaju UBL-only. Izvor: https://porezna.gov.hr/fiskalizacija/api/dokumenti/222.
+
+K/G: uvedeni ograničeni UBL profili HR→SI i HR→CH, bez F2 aktivacije; još potrebni drugi nacionalni identiteti, vanjska provjera registracije, dokazi isporuke, prilagodbe i službena semantika F2 identifikacije. O F2 blokada ostaje.

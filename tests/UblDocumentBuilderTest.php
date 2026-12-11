@@ -499,6 +499,82 @@ final class UblDocumentBuilderTest extends TestCase
         $builder->buildInvoice($data);
     }
 
+    private function crossBorderData(string $category): array
+    {
+        $data=$this->data();
+        $data['crossBorder']=$category;
+        $data['deliveryCountry']=$category==='K'?'SI':'CH';
+        $data['deliveryDate']='2026-12-09';
+        $data['customer']=['country'=>$data['deliveryCountry'],'endpointScheme'=>'0088','endpointId'=>'1234567890128',
+            'name'=>'CI strani kupac','street'=>'Test 1','city'=>'Test','postalCode'=>'1000'];
+        if ($category==='K') {
+            $data['customer']['vatId']='SI12345679';
+        }
+        foreach ($data['lines'] as &$line) {
+            $line['vatCategory']=$category;
+            $line['vatRate']=0;
+            $line['vatExemptionReasonCode']=$category==='K'?'VATEX-EU-IC':'VATEX-EU-G';
+            $line['vatExemptionReason']=$category==='K'?'Isporuka unutar EU':'Izvoz izvan EU';
+        }
+        unset($line);
+        return $data;
+    }
+
+    public function testCrossBorderKAndGKeepForeignIdentityAndDelivery(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach (['K','G'] as $category) {
+            $data=$this->crossBorderData($category);
+            foreach ([$builder->buildInvoice($data),$builder->buildCreditNote($data)] as $xml) {
+                $doc=new DOMDocument();
+                self::assertTrue($doc->loadXML($xml));
+                $xp=new DOMXPath($doc);
+                $xp->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+                $xp->registerNamespace('cac','urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+                $party='/*/cac:AccountingCustomerParty/cac:Party';
+                self::assertSame('1234567890128',$xp->evaluate('string('.$party.'/cbc:EndpointID)'));
+                self::assertSame('0088',$xp->evaluate('string('.$party.'/cbc:EndpointID/@schemeID)'));
+                self::assertSame($data['customer']['vatId']??'',$xp->evaluate('string('.$party.'/cac:PartyTaxScheme/cbc:CompanyID)'));
+                self::assertSame($data['deliveryCountry'],$xp->evaluate('string(/*/cac:Delivery/cac:DeliveryLocation/cac:Address/cac:Country/cbc:IdentificationCode)'));
+                self::assertSame('2026-12-09',$xp->evaluate('string(/*/cac:Delivery/cbc:ActualDeliveryDate)'));
+                self::assertSame('HR:'.$category,$xp->evaluate('string(/*/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Name)'));
+                self::assertSame('0.00',$xp->evaluate('string(/*/cac:TaxTotal/cbc:TaxAmount)'));
+                self::assertSame('7.01',$xp->evaluate('string(/*/cac:LegalMonetaryTotal/cbc:PayableAmount)'));
+            }
+        }
+    }
+
+    public function testCrossBorderRejectsInvalidOrMixedIdentity(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        $base=$this->crossBorderData('K');
+        $bad=[];
+        foreach (['country'=>'HR','vatId'=>'SI12345678','endpointId'=>'1234567890129','endpointScheme'=>'9934','oib'=>'11111111119'] as $key=>$value) {
+            $data=$base;
+            $data['customer'][$key]=$value;
+            $bad[]=$data;
+        }
+        $bad[]=array_replace($base,['deliveryCountry'=>'CH']);
+        $bad[]=array_replace($base,['deliveryDate'=>'2026-02-30']);
+        $data=$base;
+        $data['lines'][0]['vatCategory']='G';
+        $bad[]=$data;
+        $data=$base;
+        $data['lines'][0]['vatExemptionReasonCode']='VATEX-EU-G';
+        $bad[]=$data;
+        $data=$base;
+        unset($data['crossBorder']);
+        $bad[]=$data;
+        foreach ($bad as $invalid) {
+            try {
+                $builder->buildInvoice($invalid);
+                self::fail('Nepodržan prekogranični profil mora biti odbijen.');
+            } catch (InvalidArgumentException $e) {
+                self::assertNotSame('',$e->getMessage());
+            }
+        }
+    }
+
     public function testUnsupportedVatRateRejected(): void
     {
         $builder = new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));

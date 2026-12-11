@@ -263,6 +263,9 @@ final class UblFiscalizationMapper
         if ($xp->query('//cac:TaxCategory[normalize-space(cbc:ID)="O"] | //cac:ClassifiedTaxCategory[normalize-space(cbc:ID)="O"]')->length!==0) {
             throw new RuntimeException('O/HR:O je UBL-only profil; F2 identifikacija stranaka još nije verificirana.');
         }
+        if ($xp->query('//cac:TaxCategory[normalize-space(cbc:ID)="K" or normalize-space(cbc:ID)="G"] | //cac:ClassifiedTaxCategory[normalize-space(cbc:ID)="K" or normalize-space(cbc:ID)="G"]')->length!==0) {
+            throw new RuntimeException('K/G je UBL-only profil; F2 identifikacija stranih stranaka još nije verificirana.');
+        }
         $report=$out->namespaceURI===self::REPORT_NS;
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')

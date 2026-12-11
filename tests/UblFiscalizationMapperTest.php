@@ -385,6 +385,47 @@ final class UblFiscalizationMapperTest extends TestCase
         }
     }
 
+    public function testCrossBorderProfilesCannotBeSilentlyMappedToF2(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        foreach (['K','G'] as $category) {
+            $data=$this->data();
+            $data['crossBorder']=$category;
+            $data['deliveryCountry']=$category==='K'?'SI':'CH';
+            $data['deliveryDate']='2026-12-09';
+            $data['customer']=['country'=>$data['deliveryCountry'],'endpointScheme'=>'0088','endpointId'=>'1234567890128',
+                'name'=>'CI strani kupac','street'=>'Test 1','city'=>'Test','postalCode'=>'1000'];
+            if ($category==='K') {
+                $data['customer']['vatId']='SI12345679';
+            }
+            foreach ($data['lines'] as &$line) {
+                $line['vatCategory']=$category;
+                $line['vatRate']=0;
+                $line['vatExemptionReasonCode']=$category==='K'?'VATEX-EU-IC':'VATEX-EU-G';
+                $line['vatExemptionReason']=$category==='K'?'Isporuka unutar EU':'Izvoz izvan EU';
+            }
+            unset($line);
+            $ubl=(new UblDocumentBuilder($validator))->buildInvoice($data);
+            foreach ([false,true] as $report) {
+                try {
+                    if ($report) {
+                        $mapper->prepareUnissuedSupply([$ubl],'cross-report',false,$key,$pem);
+                    } else {
+                        $mapper->prepare([$ubl],'I','cross-fiscal',false,$key,$pem);
+                    }
+                    self::fail('Prekogranični profil ne smije biti potpisan za F2.');
+                } catch (RuntimeException $e) {
+                    self::assertStringContainsString('UBL-only',$e->getMessage());
+                }
+            }
+        }
+    }
+
     public function testInconsistentMonetaryTotalsRejected(): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');

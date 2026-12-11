@@ -91,6 +91,22 @@ final class HrVatAmounts
         return [$code,$reason];
     }
 
+    /** Cross-border UBL categories must not activate the domestic F2 profile. */
+    public static function crossBorder(string $category,int $rate,mixed $code,mixed $reason): array
+    {
+        $expected=match($category) {
+            'K'=>'VATEX-EU-IC',
+            'G'=>'VATEX-EU-G',
+            default=>null,
+        };
+        if ($expected===null || $rate!==0 || $code!==$expected || !is_string($reason)
+            || trim($reason)==='' || trim($reason)!==$reason || strlen($reason)>4096
+            || preg_match('/\A[\x{9}\x{A}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]{1,1024}\z/uD',$reason)!==1) {
+            throw new InvalidArgumentException('K/G profil zahtijeva stopu 0 i odgovarajući VATEX kod i tekst.');
+        }
+        return [$code,$reason];
+    }
+
     /** Positive adjustment in an explicitly supported domestic tax category. */
     public static function adjustment(int $amount,int $rate,string $category,bool $charge,mixed $reason,mixed $code=null,bool $ublOutOfScope=false): void
     {
