@@ -25,6 +25,21 @@ final class HrKpdTest extends TestCase
         self::assertSame('01.11.11',HrKpd::validate('01.11.11','2027-01-01'));
     }
 
+    public function testVersionedCatalogueMembership(): void
+    {
+        $old=HrKpd::codes('2026-12-31');
+        $new=HrKpd::codes('2027-01-01');
+        self::assertCount(3359,$old);
+        self::assertCount(3354,$new);
+        $changes=HrKpd::changes();
+        self::assertSame([],array_diff($changes['added'],array_diff($new,$old)));
+        self::assertSame([],array_diff($changes['removed'],array_diff($old,$new)));
+        self::assertCount(12,array_diff($new,$old));
+        self::assertCount(17,array_diff($old,$new));
+        $this->assertRejected('00.00.00','2026-12-31');
+        $this->assertRejected('00.00.00','2027-01-01');
+    }
+
     public function testInvalidFormatAndDate(): void
     {
         foreach (['01.11','01.11.1','011111','01.11.111',' 01.11.11','01.11.11 ', "01.11.11\n",'０１.11.11',11111,null] as $code) {
