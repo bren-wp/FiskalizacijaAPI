@@ -170,6 +170,9 @@ class RacunNapojnicaType
      */
     private $napojnica = null;
 
+    /** Opcionalni OIB primatelja izvornog računa prema F1 v1.10. */
+    private $oibPrimateljaRacuna = null;
+
     /**
      * Gets as oib
      *
@@ -905,6 +908,23 @@ class RacunNapojnicaType
     public function setNapojnica(\Brendigo\Fiskalizacija\Generators\NapojnicaType $napojnica)
     {
         $this->napojnica = $napojnica;
+        return $this;
+    }
+
+    public function getOibPrimateljaRacuna()
+    {
+        return $this->oibPrimateljaRacuna;
+    }
+
+    public function setOibPrimateljaRacuna($oib)
+    {
+        if ($oib !== null) {
+            if (!is_string($oib)) {
+                throw new \InvalidArgumentException('OIB primatelja mora biti tekst.');
+            }
+            \Brendigo\Fiskalizacija\EuropeanVatIdentity::assertOib($oib);
+        }
+        $this->oibPrimateljaRacuna = $oib;
         return $this;
     }
 

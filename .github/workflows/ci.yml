@@ -42,6 +42,7 @@ jobs:
       - run: vendor/bin/phpunit tests/F1RequestSignerTest.php
       - run: vendor/bin/phpunit tests/QRGeneratorTest.php
       - run: vendor/bin/phpunit tests/F1ZkiTest.php
+      - run: vendor/bin/phpunit tests/F1GeneratedModelTest.php
       - run: vendor/bin/phpunit tests/HrKpdTest.php
       - run: python3 scripts/import_f2_contracts.py --verify
       - run: vendor/bin/phpunit tests/F2SchemaTest.php

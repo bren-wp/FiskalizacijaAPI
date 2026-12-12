@@ -31,7 +31,7 @@ class NapojnicaZahtjevAType
 
     public function __construct()
     {
-        $this->setId(uniqid());
+        $this->setId('req-'.bin2hex(random_bytes(16)));
     }
 
     /**
