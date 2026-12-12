@@ -48,3 +48,7 @@ VAT nastavak: 16 stranih K odredišta (dodani GR/HU/IT/LT/SE/SK) i zasebna lokal
 ## Prijelaz ZKI 2026/2027 i QR
 
 NN 153/2025, čl. 16 propisuje RSA-SHA1 do kraja 2026.; NN 97/2026 čl. 5 i 13 od 1.1.2027. upućuje na tehničku specifikaciju, v2.7 poglavlje 12 (RSA-SHA256). ZKI profil odabire se po datumu izdavanja; XMLDSig zahtjeva ostaje RSA-SHA256. QR format temelji se na v2.7 odjeljku 2.7 (JIR/ZKI, datum, cijeli centi, 10 znakova s minusom). Izvori: https://narodne-novine.nn.hr/clanci/sluzbeni/2025_12_153_2278.html i https://narodne-novine.nn.hr/clanci/sluzbeni/2026_09_97_1181.html. Očuvati originalne povijesne ZKI vrijednosti; lokalni test ne potvrđuje EDUC ni fizičku kvalitetu QR otiska. Novi FINA ECC certifikati ostaju zaseban kriterij interoperabilnosti.
+
+## Ograničeni strogi F1 profil novog računa
+
+`F1InvoiceConsistency` provjerava iznos i ZKI na istom XSD-validiranom dokumentu bez float aritmetike. Eksplicitni profil nije obvezna univerzalna formula CIS-a: marža, PNP, ostali porezi, posebne namjene, naknadna dostava, račun iz knjige računa, zasebno zaokruživanje po stavkama i povijesni certifikati ostaju izvan njegova prihvata. Postojeći transport zadržan je radi očuvanja izvornih podataka i kompatibilnosti. Potpuna verifikacija poreznih profila i EDUC ostaju obvezni.
