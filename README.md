@@ -131,3 +131,7 @@ Opcionalna neovisna CRL kontrolna pohrana i vanjsko monotoničko PKI sidro te ob
 Za F1/F2/MPS mrežne pozive obvezno konfigurirajte `TlsRevocationPolicy`, uključujući Echo. Bez nje se mrežni poziv ne izvršava. Stvarni EDUC prihvat nije potvrđen.
 
 Vanjsko PKI sidro zahtijeva zaseban pouzdani host i inicijalizaciju, autorizirani transport te neovisno pohranjen potpisni ključ. Vidi [PKI dokumentaciju](docs/certificate-revocation-api.md). Lokalni testovi nisu potvrda izdvojenog produkcijskog autoriteta.
+
+### Zaštitni kod izdavatelja (ZKI)
+
+Za nove račune `F1Zki::generate()` i postojeće metode `generirajZastKod()` koriste RSA-SHA256 i MD5 nad binarnim potpisom prema tehničkoj specifikaciji F1 v2.7, poglavlje 12. Datum prihvaća oblik `dd.mm.gggg HH:mm:ss` ili XML oblik s `T`; u potpisu se koristi razmak. Iznos proslijedite kao decimalni tekst s točkom i dvije decimale ili cijeli broj, nikada float. Povijesne izdane ZKI vrijednosti ne mijenjajte: `F1Zki::reconstructHistoricalSha1()` namijenjen je samo rekonstrukciji starog standardnog profila, ne slanju novih računa. Kodovi nastali starim nekanonskim formatom mogu se razlikovati; zadržite originalne podatke. Stvarni EDUC prihvat još nije potvrđen.
