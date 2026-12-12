@@ -34,9 +34,9 @@ class PorezType
 
     public function __construct($stopa, $osnovica, $iznos)
     {
-        $this->stopa    = number_format($stopa, 2, '.', '');
-        $this->osnovica = number_format($osnovica, 2, '.', '');
-        $this->iznos    = number_format($iznos, 2, '.', '');
+        $this->stopa    = \Brendigo\Fiskalizacija\F1Decimal::rate($stopa);
+        $this->osnovica = \Brendigo\Fiskalizacija\F1Decimal::amount($osnovica);
+        $this->iznos    = \Brendigo\Fiskalizacija\F1Decimal::amount($iznos);
     }
 
     /**
@@ -61,7 +61,7 @@ class PorezType
      */
     public function setStopa($stopa)
     {
-        $this->stopa = $stopa;
+        $this->stopa = \Brendigo\Fiskalizacija\F1Decimal::rate($stopa);
         return $this;
     }
 
@@ -87,7 +87,7 @@ class PorezType
      */
     public function setOsnovica($osnovica)
     {
-        $this->osnovica = $osnovica;
+        $this->osnovica = \Brendigo\Fiskalizacija\F1Decimal::amount($osnovica);
         return $this;
     }
 
@@ -113,7 +113,7 @@ class PorezType
      */
     public function setIznos($iznos)
     {
-        $this->iznos = $iznos;
+        $this->iznos = \Brendigo\Fiskalizacija\F1Decimal::amount($iznos);
         return $this;
     }
 }

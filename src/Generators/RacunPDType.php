@@ -526,7 +526,7 @@ class RacunPDType
      */
     public function setIznosOslobPdv($iznosOslobPdv)
     {
-        $this->iznosOslobPdv = number_format($iznosOslobPdv, 2, '.', '');
+        $this->iznosOslobPdv = $iznosOslobPdv === null ? null : \Brendigo\Fiskalizacija\F1Decimal::amount($iznosOslobPdv);
         return $this;
     }
 
@@ -554,7 +554,7 @@ class RacunPDType
      */
     public function setIznosMarza($iznosMarza)
     {
-        $this->iznosMarza = number_format($iznosMarza, 2, '.', '');
+        $this->iznosMarza = $iznosMarza === null ? null : \Brendigo\Fiskalizacija\F1Decimal::amount($iznosMarza);
         return $this;
     }
 
@@ -580,7 +580,7 @@ class RacunPDType
      */
     public function setIznosNePodlOpor($iznosNePodlOpor)
     {
-        $this->iznosNePodlOpor = number_format($iznosNePodlOpor, 2, '.', '');
+        $this->iznosNePodlOpor = $iznosNePodlOpor === null ? null : \Brendigo\Fiskalizacija\F1Decimal::amount($iznosNePodlOpor);
         return $this;
     }
 
@@ -672,7 +672,7 @@ class RacunPDType
      */
     public function setIznosUkupno($iznosUkupno)
     {
-        $this->iznosUkupno = number_format($iznosUkupno, 2, '.', '');
+        $this->iznosUkupno = \Brendigo\Fiskalizacija\F1Decimal::amount($iznosUkupno);
         return $this;
     }
 
