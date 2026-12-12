@@ -67,6 +67,18 @@ final class F1GeneratedModelTest extends TestCase
             $request->setZaglavlje($header);
             $request->setRacun($bill);
             $xml=(new XMLSerializer($request))->toXml();
+            if ($bill instanceof RacunNapojnicaType) {
+                $unsigned=new DOMDocument();
+                self::assertTrue($unsigned->loadXML($xml,LIBXML_NONET));
+                $xp=new DOMXPath($unsigned);
+                $xp->registerNamespace('f','http://www.apis-it.hr/fin/2012/types/f73');
+                $elements=[];
+                foreach ($xp->query('/f:NapojnicaZahtjev/f:Racun/*') as $element) {
+                    $elements[]=$element->localName;
+                }
+                self::assertSame($recipient===null?['Napojnica']:['OibPrimateljaRacuna','Napojnica'],
+                    array_values(array_intersect($elements,['OibPrimateljaRacuna','Napojnica'])));
+            }
             F1ContractValidator::validateSoap(SoapEnvelope::wrap($xml)->saveXML());
             $soap=F1RequestSigner::sign($xml,$key,$pem);
             F1ContractValidator::validateSoap($soap);

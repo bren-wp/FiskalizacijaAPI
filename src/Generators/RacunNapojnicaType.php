@@ -157,6 +157,9 @@ class RacunNapojnicaType
      */
     private $specNamj = null;
 
+    /** Opcionalni OIB primatelja izvornog računa prema F1 v1.10. */
+    private $oibPrimateljaRacuna = null;
+
     /**
      * @var \Brendigo\Fiskalizacija\Generators\RacunNapojnicaType\PrateciDokumentAType $prateciDokument
      */
@@ -169,9 +172,6 @@ class RacunNapojnicaType
      * @var \Brendigo\Fiskalizacija\Generators\NapojnicaType $napojnica
      */
     private $napojnica = null;
-
-    /** Opcionalni OIB primatelja izvornog računa prema F1 v1.10. */
-    private $oibPrimateljaRacuna = null;
 
     /**
      * Gets as oib
