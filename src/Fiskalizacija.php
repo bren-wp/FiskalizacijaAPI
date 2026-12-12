@@ -164,6 +164,19 @@ class Fiskalizacija
         return $this->sendSoap($soap);
     }
 
+    /** Strict local acceptance for a newly issued ordinary invoice, without transmission. */
+    public function validateNewInvoiceXml(string $xml): void
+    {
+        F1InvoiceConsistency::validate($xml, $this->privateKeyResource);
+    }
+
+    /** Explicit ordinary-invoice profile; never use for historical or special-profile submissions. */
+    public function submitNewInvoiceXml(string $xml): ResponseParser
+    {
+        $this->validateNewInvoiceXml($xml);
+        return $this->submitXml($xml);
+    }
+
     public function certificateInfo()
     {
         return openssl_x509_parse($this->certificate['cert']);

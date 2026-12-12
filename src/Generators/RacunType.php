@@ -554,7 +554,7 @@ class RacunType
      */
     public function setIznosOslobPdv($iznosOslobPdv)
     {
-        $this->iznosOslobPdv = number_format($iznosOslobPdv, 2, '.', '');
+        $this->iznosOslobPdv = $iznosOslobPdv === null ? null : \Brendigo\Fiskalizacija\F1Decimal::amount($iznosOslobPdv);
         return $this;
     }
 
@@ -582,7 +582,7 @@ class RacunType
      */
     public function setIznosMarza($iznosMarza)
     {
-        $this->iznosMarza = number_format($iznosMarza, 2, '.', '');
+        $this->iznosMarza = $iznosMarza === null ? null : \Brendigo\Fiskalizacija\F1Decimal::amount($iznosMarza);
         return $this;
     }
 
@@ -608,7 +608,7 @@ class RacunType
      */
     public function setIznosNePodlOpor($iznosNePodlOpor)
     {
-        $this->iznosNePodlOpor = number_format($iznosNePodlOpor, 2, '.', '');
+        $this->iznosNePodlOpor = $iznosNePodlOpor === null ? null : \Brendigo\Fiskalizacija\F1Decimal::amount($iznosNePodlOpor);
         return $this;
     }
 
@@ -700,7 +700,7 @@ class RacunType
      */
     public function setIznosUkupno($iznosUkupno)
     {
-        $this->iznosUkupno = number_format($iznosUkupno, 2, '.', '');
+        $this->iznosUkupno = \Brendigo\Fiskalizacija\F1Decimal::amount($iznosUkupno);
         return $this;
     }
 
@@ -880,20 +880,6 @@ class RacunType
 
     public function generirajZastKod($pkey, $oib, $dt, $bor, $opp, $onu, $uir)
     {
-        $medjurezultat = "";
-        $medjurezultat .= $oib; // 1. OIB
-        $medjurezultat .= $dt; // 2. Datum i vrijeme izdavanja računa zapisan kao tekst u formatu 'dd.mm.gggg hh:mm:ss'
-        $medjurezultat .= $bor; // 3. Brojcana oznaka racuna
-        $medjurezultat .= $opp; // 4. Oznaka poslovnog prostora
-        $medjurezultat .= $onu; // 5. Oznaka naplatnog uređaja
-        $medjurezultat .= $uir; // 6. Ukupni iznos računa
-
-        $zastKodSignature = null;
-
-        if (!openssl_sign($medjurezultat, $zastKodSignature, $pkey, OPENSSL_ALGO_SHA1)) {
-            throw new \Exception('Error creating security code');
-        }
-
-        return $this->zastKod = md5($zastKodSignature);
+        return $this->zastKod = \Brendigo\Fiskalizacija\F1Zki::generate($pkey, $oib, $dt, $bor, $opp, $onu, $uir);
     }
 }

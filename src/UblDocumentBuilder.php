@@ -214,7 +214,8 @@ final class UblDocumentBuilder
         self::add($root, 'cbc', 'CustomizationID', self::CUSTOMIZATION);
         self::add($root, 'cbc', 'ProfileID', self::string($data, 'profile'));
         self::add($root, 'cbc', 'ID', self::string($data, 'id'));
-        self::add($root, 'cbc', 'IssueDate', self::string($data, 'issueDate'));
+        $issueDate=self::string($data,'issueDate');
+        self::add($root, 'cbc', 'IssueDate', $issueDate);
         self::add($root, 'cbc', 'IssueTime', self::string($data, 'issueTime'));
         if (!$credit) {
             self::add($root, 'cbc', 'DueDate', self::string($data, 'dueDate'));
@@ -417,7 +418,7 @@ final class UblDocumentBuilder
             }
             $item = self::add($node, 'cac', 'Item');
             self::add($item, 'cbc', 'Name', self::string($line, 'name'));
-            self::add(self::add($item, 'cac', 'CommodityClassification'), 'cbc', 'ItemClassificationCode', self::string($line,'kpd'), ['listID'=>'CG']);
+            self::add(self::add($item, 'cac', 'CommodityClassification'), 'cbc', 'ItemClassificationCode', HrKpd::validate($line['kpd']??null,$issueDate), ['listID'=>'CG']);
             self::category($item, 'ClassifiedTaxCategory', $rate,$category,$code,$reason);
             $priceNode=self::add($node,'cac','Price');
             self::amount($priceNode,'PriceAmount',$price);

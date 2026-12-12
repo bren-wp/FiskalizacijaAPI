@@ -22,7 +22,7 @@ class NapojnicaType
 
     public function __construct($iznosNapojnice, $nacinPlacanjaNapojnice)
     {
-        $this->iznosNapojnice         = number_format($iznosNapojnice, 2, '.', '');
+        $this->iznosNapojnice         = \Brendigo\Fiskalizacija\F1Decimal::amount($iznosNapojnice);
         $this->nacinPlacanjaNapojnice = $nacinPlacanjaNapojnice;
     }
     /**
@@ -43,7 +43,7 @@ class NapojnicaType
      */
     public function setIznosNapojnice($iznosNapojnice)
     {
-        $this->iznosNapojnice = $iznosNapojnice;
+        $this->iznosNapojnice = \Brendigo\Fiskalizacija\F1Decimal::amount($iznosNapojnice);
         return $this;
     }
 

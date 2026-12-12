@@ -61,7 +61,13 @@ final class HrSchematronValidator
         try {
             $compiler = $base.'/schematron/';
             $this->write($temp.'/input.xml', $doc->saveXML());
-            $this->write($temp.'/included.sch', $this->expandOfficialInclude($rules));
+            $documentXPath=new DOMXPath($doc);
+            $documentXPath->registerNamespace('cbc','urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+            $issueDates=$documentXPath->query('/*/cbc:IssueDate');
+            if ($issueDates->length!==1) {
+                throw new RuntimeException('Nedostaje jedinstven datum izdavanja UBL dokumenta.');
+            }
+            $this->write($temp.'/included.sch', $this->expandOfficialInclude($rules,$issueDates->item(0)->textContent));
             $this->write($temp.'/expanded.sch', $this->transform($temp.'/included.sch', $compiler.'iso_abstract_expand.xsl'));
             $this->write($temp.'/validator.xsl', $this->transform($temp.'/expanded.sch', $compiler.'iso_svrl_for_xslt2.xsl', ['allow-foreign=true', 'phase=#ALL']));
             $svrl = $this->transform($temp.'/input.xml', $temp.'/validator.xsl');
@@ -91,7 +97,7 @@ final class HrSchematronValidator
     }
 
     /** Jedini lokalni include iz točno verificirane verzije HR pravila. */
-    private function expandOfficialInclude(string $rules): string
+    private function expandOfficialInclude(string $rules,string $issueDate): string
     {
         $namespace = 'http://purl.oclc.org/dsdl/schematron';
         $main = new DOMDocument();
@@ -112,6 +118,25 @@ final class HrSchematronValidator
             || $includes->item(0)->getAttribute('href') !== 'codelist/HR-CIUS-EXT-EN16931-UBL-codes.sch'
             || !$includes->item(0)->parentNode->isSameNode($main->documentElement)) {
             throw new RuntimeException('Nepodržana struktura Schematron includea.');
+        }
+        // Keep the official source byte-identical. Derive only the dated KPD
+        // membership literal in the private, temporary compilation input.
+        $xp=new DOMXPath($codes);
+        $xp->registerNamespace('sch',$namespace);
+        $kpd=$xp->query('/sch:pattern/sch:rule/sch:assert[@id="HR-BR-CL-2"]');
+        if ($kpd->length!==1) {
+            throw new RuntimeException('Nedostaje jedinstveno službeno KPD pravilo.');
+        }
+        $assert=$kpd->item(0);
+        $expression=$assert->getAttribute('test');
+        $literal=HrKpd::baselineLiteral($expression);
+        $dated=HrKpd::codes($issueDate);
+        if (strcmp($issueDate,HrKpd::EFFECTIVE_DATE)>=0) {
+            $expression=str_replace("'".$literal."'","' ".implode(' ',$dated)." '",$expression,$count);
+            if ($count!==1) {
+                throw new RuntimeException('KPD izraz nije jednoznačno zamijenjen.');
+            }
+            $assert->setAttribute('test',$expression);
         }
         $include = $includes->item(0);
         $include->parentNode->replaceChild($main->importNode($codes->documentElement, true), $include);

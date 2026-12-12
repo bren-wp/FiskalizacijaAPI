@@ -464,4 +464,63 @@ final class UblFiscalizationMapperTest extends TestCase
         self::assertSame('8.29',$xp->evaluate('string((//f:iznosSPdv)[1])'));
         self::assertSame('TEST-0',$xp->evaluate('string(//f:PrethodniRacun/f:brojDokumenta)'));
     }
+
+    /** @dataProvider invalidImportedKpdCases */
+    public function testKpdTransitionRejectsInvalidCodeInImportedUbl(string $issueDate,string $code,string $expectedMessage,bool $localGuard): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['issueDate']=$issueDate;
+        $data['dueDate']='2027-01-31';
+        $xml=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $xml=str_replace('>01.11.11</cbc:ItemClassificationCode>','>'.$code.'</cbc:ItemClassificationCode>',$xml,$replaced);
+        self::assertSame(1,$replaced);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        try {
+            $mapper->prepare([$xml],'I','kpd-invalid',false,$key,$pem);
+            self::fail('Neispravan KPD mora biti odbijen prije potpisivanja.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString($expectedMessage,$e->getMessage());
+            if ($localGuard) {
+                self::assertInstanceOf(InvalidArgumentException::class,$e->getPrevious());
+                self::assertStringContainsString('brisana je',$e->getPrevious()->getMessage());
+            }
+        }
+    }
+
+    public static function invalidImportedKpdCases(): array
+    {
+        return [
+            // The pinned official catalogue rejects newly introduced codes first.
+            'premature code rejected by Schematron'=>['2026-12-31','06.10.10','HR-BR-CL-2',false],
+            // Derived dated membership rejects the removed code before mapping.
+            'removed code rejected by dated Schematron'=>['2027-01-01','06.10.11','HR-BR-CL-2',false],
+        ];
+    }
+
+    public function testNewKpdCodePassesUblAndFiscalMappingIn2027(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $data=$this->data();
+        $data['issueDate']='2027-01-01';
+        $data['dueDate']='2027-01-31';
+        $data['lines'][0]['kpd']='06.10.10';
+        $xml=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        self::assertStringContainsString('>06.10.10</cbc:ItemClassificationCode>',$xml);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $soap=$mapper->prepare([$xml],'I','kpd-2027-valid',false,$key,$pem);
+        \Brendigo\Fiskalizacija\F2XadesVerifier::verify($soap,$pem);
+        $doc=new DOMDocument();
+        self::assertTrue($doc->loadXML($soap));
+        $xp=new DOMXPath($doc);
+        self::assertSame('06.10.10',$xp->evaluate('string((//*[local-name()="identifikatorKlasifikacije"])[1])'));
+    }
 }

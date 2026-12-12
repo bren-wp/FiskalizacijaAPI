@@ -1,138 +1,37 @@
 <?php
+declare(strict_types=1);
 
-use Carbon\Carbon;
-use Brendigo\Fiskalizacija\Fiskalizacija;
-use Brendigo\Fiskalizacija\Generators\BrojRacunaType;
-use Brendigo\Fiskalizacija\Generators\PorezOstaloType;
-use Brendigo\Fiskalizacija\Generators\PorezType;
-use Brendigo\Fiskalizacija\Generators\RacunType;
-use Brendigo\Fiskalizacija\Generators\RacunZahtjev;
-use Brendigo\Fiskalizacija\Generators\ZaglavljeType;
+use Brendigo\Fiskalizacija\F2ReportingBuilder;
+use Brendigo\Fiskalizacija\F2SoapClient;
+use Brendigo\Fiskalizacija\F2XadesSigner;
+use Brendigo\Fiskalizacija\F2XadesVerifier;
+use Brendigo\Fiskalizacija\FiscalResponsePolicy;
 use PHPUnit\Framework\TestCase;
 
-class Fiskalizacija20Test extends TestCase
+require_once __DIR__.'/Fixtures/OfflineFiscalFixture.php';
+
+final class Fiskalizacija20Test extends TestCase
 {
-    public function config()
+    public function testF2PaymentApiAndAuthenticatedSyntheticResponse(): void
     {
-        return [
-            'path'     => $_ENV['CERTIFICATE_PATH'],
-            'pass'     => $_ENV['CERTIFICATE_PASSWORD'],
-            'security' => 'TLS',
-            'demo'     => true
-        ];
+        [$key,$pem]=OfflineFiscalFixture::credentials();
+        $record=['brojDokumenta'=>'TEST-2026','datumIzdavanja'=>'2026-12-01',
+            'oibPorezniBrojIzdavatelja'=>'11111111119','oibPorezniBrojPrimatelja'=>'11111111119',
+            'datumNaplate'=>'2026-12-09','naplaceniIznos'=>'125.00','nacinPlacanja'=>'T'];
+        $soap=F2ReportingBuilder::payments([$record],'offline-payment',$key,$pem);
+        F2XadesVerifier::verify($soap,$pem);
+        $context=F2SoapClient::requestContext($soap);
+        self::assertSame('EvidentirajNaplatuOdgovor',$context['response']);
+        $client=new F2SoapClient(new FiscalResponsePolicy([$pem]));
+        $ns=$context['namespace'];
+        $xml='<f:EvidentirajNaplatuOdgovor xmlns:f="'.$ns.'" f:id="offline-response"><f:datumVrijemeSlanja>2026-12-09T12:00:00.0000</f:datumVrijemeSlanja><f:Odgovor><f:idZahtjeva>123e4567-e89b-12d3-a456-426614174000</f:idZahtjeva><f:prihvacenZahtjev>true</f:prihvacenZahtjev></f:Odgovor></f:EvidentirajNaplatuOdgovor>';
+        $response=F2XadesSigner::sign($xml,$key,$pem);
+        $result=$client->authenticateResponse($response,$context);
+        self::assertTrue($result['accepted']);
+        self::assertSame('offline-payment',$result['localId']);
+        self::assertSame('123e4567-e89b-12d3-a456-426614174000',$result['serverRequestId']);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('trajni F2 dnevnik');
+        $client->sendPrepared($soap,$pem);
     }
-
-    private function initializeFiskalizacija(): Fiskalizacija
-    {
-        return new Fiskalizacija(
-            $_ENV['CERTIFICATE_PATH'],
-            $_ENV['CERTIFICATE_PASSWORD'],
-            "TLS",
-            true
-        );
-    }
-
-    public function testSetCertificate()
-    {
-        $pathToDemoCert = $_ENV['CERTIFICATE_PATH'];
-
-        $fis = $this->initializeFiskalizacija();
-
-        $fis->setCertificate($pathToDemoCert, $_ENV['CERTIFICATE_PASSWORD']);
-        $this->assertNotNull($fis->certificate, 'Certificate must not be null');
-    }
-
-    public function testBillRequestSignatureAndSending()
-    {
-        $config      = $this->config();
-        $billRequest = $this->getRacunZahtjev();
-
-        $fis = $this->initializeFiskalizacija();
-
-        $res = $fis->signAndSend($billRequest);
-
-        $this->assertEquals('tns:RacunOdgovor', $res->body()->nodeName);
-    }
-
-    public function testJirGeneration()
-    {
-        $billRequest = $this->getRacunZahtjev();
-
-        $fis = $this->initializeFiskalizacija();
-
-        $res = $fis->signAndSend($billRequest);
-
-        $jir = $res->getJir();
-
-        $this->assertSame(36, strlen($jir));
-    }
-
-    public function getRacunZahtjev()
-    {
-        $billNumber = new BrojRacunaType(1, "ODV1", "1");
-
-        $listPdv   = [];
-        $listPdv[] = new PorezType(25.0, 400.1, 20.1, null);
-        $listPdv[] = new PorezType(25.0, 500.1, 15.444, null);
-
-        $listPnp   = [];
-        $listPnp[] = new PorezType(2.1, 100.1, 10.1, null);
-        $listPnp[] = new PorezType(2.1, 200.1, 20.1, null);
-
-        $listOtherTaxRate   = [];
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv1", 40.1, 453.3, 12.1);
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv2", 27.1, 445.1, 50.1);
-        $bill               = new RacunType();
-
-        $bill->setOib($_ENV['OIB']);
-        $bill->setOznSlijed("P");
-        $bill->setUSustPdv(true);
-        $bill->setDatVrijeme(Carbon::yesterday()->format('d.m.Y\TH:i:s'));
-
-        $bill->setBrRac($billNumber);
-        $bill->setPdv($listPdv);
-        $bill->setPnp($listPnp);
-        $bill->setOstaliPor($listOtherTaxRate);
-        $bill->setIznosOslobPdv(23.5);
-        $bill->setIznosMarza(32.0);
-        $bill->setIznosNePodlOpor(5.1);
-        $bill->setIznosUkupno(456.1);
-        $bill->setNacinPlac("G");
-        $bill->setOibOper("07851002909");
-
-        $fis = $this->initializeFiskalizacija();
-
-        $zastKod = $bill->generirajZastKod(
-            $fis->getPrivateKey(),
-            $bill->getOib(),
-            $bill->getDatVrijeme(),
-            $billNumber->getBrOznRac(),
-            $billNumber->getOznPosPr(),
-            $billNumber->getOznNapUr(),
-            $bill->getIznosUkupno()
-        );
-
-        $bill->setZastKod($zastKod);
-        $bill->setNakDost(false);
-        $bill->setOibPrimateljaRacuna("24715430428");
-
-        $billRequest = new RacunZahtjev();
-        $billRequest->setRacun($bill);
-
-        $zaglavlje = new ZaglavljeType;
-
-        $billRequest->setZaglavlje($zaglavlje);
-
-        return $billRequest;
-    }
-
-    public function testDumpCertificate()
-    {
-        $fis = $this->initializeFiskalizacija();
-
-        $info = $fis->certificateInfo();
-
-        $this->assertEquals("Financijska agencija", $info['issuer']['O']);
-    }
-
 }

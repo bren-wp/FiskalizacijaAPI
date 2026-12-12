@@ -72,7 +72,7 @@ class NaknadaType
      */
     public function setIznosN($iznosN)
     {
-        $this->iznosN = $iznosN;
+        $this->iznosN = \Brendigo\Fiskalizacija\F1Decimal::amount($iznosN);
         return $this;
     }
 }

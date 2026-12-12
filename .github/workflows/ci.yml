@@ -22,8 +22,6 @@ jobs:
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
       - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
-      - run: vendor/bin/phpunit tests/ResponseParserSecurityTest.php
-      - run: vendor/bin/phpunit tests/ResponseSignatureTest.php
       - name: Verify bundled official F1 v1.10 contracts
         run: python3 scripts/import_f1_contracts.py --verify
       - name: Enforce application branding
@@ -37,12 +35,7 @@ jobs:
             echo "Branding scan failed (status $status)"
             exit 1
           fi
-      - run: vendor/bin/phpunit tests/F1ContractTest.php
-      - run: vendor/bin/phpunit tests/ApiIdentityTest.php
-      - run: vendor/bin/phpunit tests/F1RequestSignerTest.php
-      - run: vendor/bin/phpunit tests/QRGeneratorTest.php
       - run: python3 scripts/import_f2_contracts.py --verify
-      - run: vendor/bin/phpunit tests/F2SchemaTest.php
       - name: Install local XSLT2 runtime
         shell: bash
         run: |
@@ -54,15 +47,6 @@ jobs:
           sudo apt-get "${apt_sources[@]}" -o Acquire::Retries=3 install -y --no-install-recommends default-jre-headless libsaxonhe-java
           java -version
           dpkg-query -W default-jre-headless libsaxonhe-java
-      - run: vendor/bin/phpunit tests/HrSchematronTest.php
-      - run: vendor/bin/phpunit tests/UblDocumentBuilderTest.php
-      - run: vendor/bin/phpunit tests/F2XadesTest.php
-      - run: vendor/bin/phpunit tests/F2SoapClientTest.php
-      - run: vendor/bin/phpunit tests/F2ReportingBuilderTest.php
-      - run: vendor/bin/phpunit tests/UblFiscalizationMapperTest.php
-      - run: vendor/bin/phpunit tests/F2ReplayJournalTest.php
-      - run: vendor/bin/phpunit tests/F2TransactionJournalTest.php
-      - run: vendor/bin/phpunit tests/AmsDiscoveryTest.php
-      - run: vendor/bin/phpunit tests/CertificateRevocationTest.php
-      - run: vendor/bin/phpunit tests/MpsMetadataTest.php
+      - name: Run entire offline PHPUnit suite
+        run: vendor/bin/phpunit --fail-on-warning --fail-on-risky
       - run: composer audit
