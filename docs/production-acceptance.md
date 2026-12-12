@@ -40,3 +40,7 @@ VIES: sintaktički katalog 27 EU + XI prefiksa i eksplicitni HTTPS checkVat klij
 VIES nastavak: proširena lokalna kontrolna znamenka za 10 K država i ograničeni checkVatApprox s identifikatorom konzultacije. Službeni WSDL i ovlaštena live interoperabilnost ostaju blokade; nema automatskog F2 slanja. Potpuna nacionalna pokrivenost i svi posebni režimi ostaju nepotvrđeni.
 
 VAT nastavak: 16 stranih K odredišta (dodani GR/HU/IT/LT/SE/SK) i zasebna lokalna HR provjera, zajednički OIB checksum prije UBL generiranja, F2 mapiranja i eIzvještavanja. Čeka novi CI. Preostali nacionalni algoritmi i posebne varijante, službeni VIES WSDL/live provjera, O/K/G F2 mapiranje, posebni HR režimi i EDUC ostaju blokade.
+
+## Potpuni izvanmrežni PHPUnit ciklus
+
+Četiri zastarjela testa prebačena su na lokalno generirane testne ključeve i sintetičke odgovore. CI pokreće cijeli `phpunit.xml` suite nakon instalacije Java/Saxon runtimea, uz neuspjeh na warning/risky testovima. Testovi obuhvaćaju F1 javni API, ZKI, PKCS#12, XMLDSig, XSD v1.10, JIR i p002 korelaciju, Echo i stvarni F2 protokol eIzvještavanja. Sintetički JIR i p002 nisu službeni rezultati. Mrežno slanje bez odgovarajuće politike blokirano je; ovlašteni stvarni EDUC prihvat ostaje zaseban obvezni kriterij. Nema tajnih podataka u testovima niti preuzimanja stvarnih računa.

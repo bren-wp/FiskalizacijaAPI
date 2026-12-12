@@ -1,137 +1,60 @@
 <?php
+declare(strict_types=1);
 
-use Carbon\Carbon;
 use Brendigo\Fiskalizacija\Fiskalizacija;
-use Brendigo\Fiskalizacija\Generators\BrojRacunaType;
-use Brendigo\Fiskalizacija\Generators\PorezOstaloType;
-use Brendigo\Fiskalizacija\Generators\PorezType;
+use Brendigo\Fiskalizacija\F1ContractValidator;
 use Brendigo\Fiskalizacija\Generators\RacunType;
 use Brendigo\Fiskalizacija\Generators\RacunZahtjev;
 use Brendigo\Fiskalizacija\Generators\ZaglavljeType;
+use Brendigo\Fiskalizacija\XMLSerializer;
 use PHPUnit\Framework\TestCase;
 
-class FiskalizacijaTest extends TestCase
+require_once __DIR__.'/Fixtures/OfflineFiscalFixture.php';
+
+final class FiskalizacijaTest extends TestCase
 {
-    public function config()
+    public function testPublicInvoiceApiAndAuthenticatedSyntheticJir(): void
     {
-        return [
-            'path'     => $_ENV['CERTIFICATE_PATH'],
-            'pass'     => $_ENV['CERTIFICATE_PASSWORD'],
-            'security' => 'TLS',
-            'demo'     => true
-        ];
+        [$key,$pem]=OfflineFiscalFixture::credentials();
+        $path=tempnam(sys_get_temp_dir(),'brendigo-f1-');
+        self::assertNotFalse($path);
+        try {
+            self::assertTrue(openssl_pkcs12_export_to_file($pem,$path,$key,'offline-only'));
+            $api=new Fiskalizacija($path,'offline-only','TLS',true);
+            self::assertNotEmpty($api->getPrivateKey());
+            self::assertSame('Brendigo offline test',$api->certificateInfo()['subject']['CN']);
+            $bill=new RacunType();
+            OfflineFiscalFixture::fill($bill,$key);
+            $bill->setOibPrimateljaRacuna('11111111119');
+            $header=new ZaglavljeType();
+            $request=new RacunZahtjev();
+            $request->setRacun($bill);
+            $request->setZaglavlje($header);
+            $xml=(new XMLSerializer($request))->toXml();
+            F1ContractValidator::validateSoap($api->plainXML($xml));
+            $soap=$api->signXML($xml);
+            F1ContractValidator::validateSoap($soap);
+            self::assertMatchesRegularExpression('/^[a-f0-9]{32}$/D',$bill->getZastKod());
+            try {
+                $api->signAndSend($request);
+                self::fail('Mrežno slanje bez CIS povjerenja mora biti odbijeno.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('Nedostaju pouzdani CIS',$e->getMessage());
+            }
+            $api->setTrustedCisCertificates([$pem]);
+            $response=OfflineFiscalFixture::response('RacunOdgovor',$header->getIdPoruke(),$key);
+            F1ContractValidator::validateSoap($response);
+            self::assertSame(OfflineFiscalFixture::JIR,$api->parseResponse($response,200,$soap)->getJir());
+            try {
+                $api->setCertificate($path,'wrong-password');
+                self::fail('Pogrešna lozinka mora biti odbijena.');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('PKCS#12',$e->getMessage());
+            }
+            self::assertSame('Brendigo offline test',$api->certificateInfo()['subject']['CN']);
+            F1ContractValidator::validateSoap($api->signXML($xml));
+        } finally {
+            unlink($path);
+        }
     }
-
-    private function initializeFiskalizacija(): Fiskalizacija
-    {
-        return new Fiskalizacija(
-            $_ENV['CERTIFICATE_PATH'],
-            $_ENV['CERTIFICATE_PASSWORD'],
-            "TLS",
-            true
-        );
-    }
-
-    public function testSetCertificate()
-    {
-        $pathToDemoCert = $_ENV['CERTIFICATE_PATH'];
-
-        $fis = $this->initializeFiskalizacija();
-
-        $fis->setCertificate($pathToDemoCert, $_ENV['CERTIFICATE_PASSWORD']);
-        $this->assertNotNull($fis->certificate, 'Certificate must not be null');
-    }
-
-    public function testBillRequestSignatureAndSending()
-    {
-        $config      = $this->config();
-        $billRequest = $this->getRacunZahtjev();
-
-        $fis = $this->initializeFiskalizacija();
-
-        $res = $fis->signAndSend($billRequest);
-
-        $this->assertEquals('tns:RacunOdgovor', $res->body()->nodeName);
-    }
-
-    public function testJirGeneration()
-    {
-        $billRequest = $this->getRacunZahtjev();
-
-        $fis = $this->initializeFiskalizacija();
-
-        $res = $fis->signAndSend($billRequest);
-
-        $jir = $res->getJir();
-
-        $this->assertSame(36, strlen($jir));
-    }
-
-    public function getRacunZahtjev()
-    {
-        $billNumber = new BrojRacunaType(1, "ODV1", "1");
-
-        $listPdv   = [];
-        $listPdv[] = new PorezType(25.0, 400.1, 20.1, null);
-        $listPdv[] = new PorezType(25.0, 500.1, 15.444, null);
-
-        $listPnp   = [];
-        $listPnp[] = new PorezType(2.1, 100.1, 10.1, null);
-        $listPnp[] = new PorezType(2.1, 200.1, 20.1, null);
-
-        $listOtherTaxRate   = [];
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv1", 40.1, 453.3, 12.1);
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv2", 27.1, 445.1, 50.1);
-        $bill               = new RacunType();
-
-        $bill->setOib($_ENV['OIB']);
-        $bill->setOznSlijed("P");
-        $bill->setUSustPdv(true);
-        $bill->setDatVrijeme(Carbon::yesterday()->format('d.m.Y\TH:i:s'));
-
-        $bill->setBrRac($billNumber);
-        $bill->setPdv($listPdv);
-        $bill->setPnp($listPnp);
-        $bill->setOstaliPor($listOtherTaxRate);
-        $bill->setIznosOslobPdv(23.5);
-        $bill->setIznosMarza(32.0);
-        $bill->setIznosNePodlOpor(5.1);
-        $bill->setIznosUkupno(456.1);
-        $bill->setNacinPlac("G");
-        $bill->setOibOper("07851002909");
-
-        $fis = $this->initializeFiskalizacija();
-
-        $zastKod = $bill->generirajZastKod(
-            $fis->getPrivateKey(),
-            $bill->getOib(),
-            $bill->getDatVrijeme(),
-            $billNumber->getBrOznRac(),
-            $billNumber->getOznPosPr(),
-            $billNumber->getOznNapUr(),
-            $bill->getIznosUkupno()
-        );
-
-        $bill->setZastKod($zastKod);
-        $bill->setNakDost(false);
-
-        $billRequest = new RacunZahtjev();
-        $billRequest->setRacun($bill);
-
-        $zaglavlje = new ZaglavljeType;
-
-        $billRequest->setZaglavlje($zaglavlje);
-
-        return $billRequest;
-    }
-
-    public function testDumpCertificate()
-    {
-        $fis = $this->initializeFiskalizacija();
-
-        $info = $fis->certificateInfo();
-
-        $this->assertEquals("Financijska agencija", $info['issuer']['O']);
-    }
-
 }

@@ -1,190 +1,45 @@
 <?php
+declare(strict_types=1);
 
-use Carbon\Carbon;
-use Brendigo\Fiskalizacija\Fiskalizacija;
-use Brendigo\Fiskalizacija\Generators\BrojRacunaType;
+use Brendigo\Fiskalizacija\F1ContractValidator;
+use Brendigo\Fiskalizacija\F1Operation;
+use Brendigo\Fiskalizacija\F1RequestSigner;
+use Brendigo\Fiskalizacija\FiscalResponsePolicy;
 use Brendigo\Fiskalizacija\Generators\NapojnicaType;
 use Brendigo\Fiskalizacija\Generators\NapojnicaZahtjev;
-use Brendigo\Fiskalizacija\Generators\PorezOstaloType;
-use Brendigo\Fiskalizacija\Generators\PorezType;
 use Brendigo\Fiskalizacija\Generators\RacunNapojnicaType;
-use Brendigo\Fiskalizacija\Generators\RacunType;
-use Brendigo\Fiskalizacija\Generators\RacunZahtjev;
 use Brendigo\Fiskalizacija\Generators\ZaglavljeType;
+use Brendigo\Fiskalizacija\SoapClient;
 use Brendigo\Fiskalizacija\XMLSerializer;
 use PHPUnit\Framework\TestCase;
 
-class NapojnicaRequestTest extends TestCase
+require_once __DIR__.'/Fixtures/OfflineFiscalFixture.php';
+
+final class NapojnicaRequestTest extends TestCase
 {
-    private function initializeFiskalizacija(): Fiskalizacija
+    public function testSignedTipAndCorrelatedSyntheticResponse(): void
     {
-        return new Fiskalizacija(
-            $_ENV['CERTIFICATE_PATH'],
-            $_ENV['CERTIFICATE_PASSWORD'],
-            "TLS",
-            true
-        );
-    }
-
-    public function testBillSNapojnicom()
-    {
-        $racun          = $this->generateBill();
-        $napojnicaRacun = $this->generateNapojnicaBill();
-
-        $napojnicaRacun->setNapojnica(new NapojnicaType(2.00, "T"));
-
-        $napojnicaZahtjev = new NapojnicaZahtjev;
-        $napojnicaZahtjev->setZaglavlje(new ZaglavljeType);
-        $napojnicaZahtjev->setRacun($napojnicaRacun);
-
-        $racunZahtjev = new RacunZahtjev;
-        $racunZahtjev->setZaglavlje(new ZaglavljeType);
-        $racunZahtjev->setRacun($racun);
-
-        $fis = $this->initializeFiskalizacija();
-
-        $racunRes     = $fis->signAndSend($racunZahtjev);
-        $napojnicaRes = $fis->signAndSend($napojnicaZahtjev);
-
-        $sifraPoruke = $napojnicaRes->query('/soap:Envelope/soap:Body/tns:NapojnicaOdgovor/tns:PorukaOdgovora/tns:SifraPoruke')[0]->nodeValue;
-        $poruka      = $napojnicaRes->query('/soap:Envelope/soap:Body/tns:NapojnicaOdgovor/tns:PorukaOdgovora/tns:Poruka')[0]->nodeValue;
-
-        $this->assertEquals($sifraPoruke, "p002");
-        $this->assertEquals($poruka, "Uspješna dostava podataka o napojnici.");
-    }
-
-    public function testValidateNapojnicaRequestXML()
-    {
-        $xml = $this->generirajIspravanXML();
-
-        $xsdPath = dirname(__DIR__) . "/docs/Fiskalizacija-WSDL-EDUC_v1.7/schema/FiskalizacijaSchema.xsd";
-        // Load the XML
-        $dom = new DOMDocument();
-        $dom->loadXML($xml);
-
-        if ($dom->schemaValidate($xsdPath)) {
-            $this->assertTrue(true, "XML je validan");
-        } else {
-            $this->assertTrue(false, "XML nije validan");
-        }
-    }
-
-    public function generirajIspravanXML()
-    {
-        $bill = $this->generateNapojnicaBill();
-
-        $napojnica = new NapojnicaType(2.00, "T");
-        $bill->setNapojnica($napojnica);
-
-        $napojnicaZahtjev = new NapojnicaZahtjev;
-        $napojnicaZahtjev->setZaglavlje(new ZaglavljeType);
-        $napojnicaZahtjev->setRacun($bill);
-
-        $serializer = new XMLSerializer($napojnicaZahtjev);
-        return $serializer->toXml();
-    }
-
-    public function generateNapojnicaBill()
-    {
-        $billNumber = new BrojRacunaType(1, "ODV1", "1");
-
-        $listPdv   = [];
-        $listPdv[] = new PorezType(25.0, 400.1, 20.1, null);
-        $listPdv[] = new PorezType(25.0, 500.1, 15.444, null);
-
-        $listPnp   = [];
-        $listPnp[] = new PorezType(2.1, 100.1, 10.1, null);
-        $listPnp[] = new PorezType(2.1, 200.1, 20.1, null);
-
-        $listOtherTaxRate   = [];
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv1", 40.1, 453.3, 12.1);
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv2", 27.1, 445.1, 50.1);
-        $bill               = new RacunNapojnicaType();
-
-        $bill->setOib($_ENV['OIB']);
-        $bill->setOznSlijed("P");
-        $bill->setUSustPdv(true);
-        $bill->setDatVrijeme(Carbon::yesterday()->format('d.m.Y\TH:i:s'));
-
-        $bill->setBrRac($billNumber);
-        $bill->setPdv($listPdv);
-        $bill->setPnp($listPnp);
-        $bill->setOstaliPor($listOtherTaxRate);
-        $bill->setIznosOslobPdv(23.5);
-        $bill->setIznosMarza(32.0);
-        $bill->setIznosNePodlOpor(5.1);
-        $bill->setIznosUkupno(456.1);
-        $bill->setNacinPlac("G");
-        $bill->setOibOper("07851002909");
-
-        $fis = $this->initializeFiskalizacija();
-
-        $bill->setZastKod(
-            $bill->generirajZastKod(
-                $fis->getPrivateKey(),
-                $bill->getOib(),
-                $bill->getDatVrijeme(),
-                $billNumber->getBrOznRac(),
-                $billNumber->getOznPosPr(),
-                $billNumber->getOznNapUr(),
-                $bill->getIznosUkupno()
-            )
-        );
-
-        $bill->setNakDost(false);
-
-        return $bill;
-    }
-
-    public function generateBill()
-    {
-        $billNumber = new BrojRacunaType(1, "ODV1", "1");
-
-        $listPdv   = [];
-        $listPdv[] = new PorezType(25.0, 400.1, 20.1, null);
-        $listPdv[] = new PorezType(25.0, 500.1, 15.444, null);
-
-        $listPnp   = [];
-        $listPnp[] = new PorezType(2.1, 100.1, 10.1, null);
-        $listPnp[] = new PorezType(2.1, 200.1, 20.1, null);
-
-        $listOtherTaxRate   = [];
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv1", 40.1, 453.3, 12.1);
-        $listOtherTaxRate[] = new PorezOstaloType("Naziv2", 27.1, 445.1, 50.1);
-        $bill               = new RacunType();
-
-        $bill->setOib($_ENV['OIB']);
-        $bill->setOznSlijed("P");
-        $bill->setUSustPdv(true);
-        $bill->setDatVrijeme(\Carbon\Carbon::yesterday()->format('d.m.Y\TH:i:s'));
-
-        $bill->setBrRac($billNumber);
-        $bill->setPdv($listPdv);
-        $bill->setPnp($listPnp);
-        $bill->setOstaliPor($listOtherTaxRate);
-        $bill->setIznosOslobPdv(23.5);
-        $bill->setIznosMarza(32.0);
-        $bill->setIznosNePodlOpor(5.1);
-        $bill->setIznosUkupno(456.1);
-        $bill->setNacinPlac("G");
-        $bill->setOibOper("07851002909");
-
-        $fis = $this->initializeFiskalizacija();
-
-        $bill->setZastKod(
-            $bill->generirajZastKod(
-                $fis->getPrivateKey(),
-                $bill->getOib(),
-                $bill->getDatVrijeme(),
-                $billNumber->getBrOznRac(),
-                $billNumber->getOznPosPr(),
-                $billNumber->getOznNapUr(),
-                $bill->getIznosUkupno()
-            )
-        );
-
-        $bill->setNakDost(false);
-
-        return $bill;
+        [$key,$pem]=OfflineFiscalFixture::credentials();
+        $bill=new RacunNapojnicaType();
+        OfflineFiscalFixture::fill($bill,$key);
+        $bill->setOibPrimateljaRacuna('11111111119');
+        $bill->setNapojnica(new NapojnicaType('2.00','T'));
+        $request=new NapojnicaZahtjev();
+        $header=new ZaglavljeType();
+        $request->setZaglavlje($header);
+        $request->setRacun($bill);
+        $soap=F1RequestSigner::sign((new XMLSerializer($request))->toXml(),$key,$pem);
+        F1ContractValidator::validateSoap($soap);
+        $response=OfflineFiscalFixture::response('NapojnicaOdgovor',$header->getIdPoruke(),$key);
+        F1ContractValidator::validateSoap($response);
+        $client=new SoapClient(F1Operation::EDUC);
+        $client->setResponsePolicy(new FiscalResponsePolicy([$pem]));
+        $result=$client->parseResponse($response,200,$soap);
+        self::assertSame('p002',$result->query('//tns:PorukaOdgovora/tns:SifraPoruke')->item(0)->textContent);
+        self::assertSame('Uspješna dostava podataka o napojnici.',$result->query('//tns:PorukaOdgovora/tns:Poruka')->item(0)->textContent);
+        $wrong=OfflineFiscalFixture::response('NapojnicaOdgovor','12345678-1234-1234-1234-123456789abc',$key);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('nije povezan');
+        $client->parseResponse($wrong,200,$soap);
     }
 }
