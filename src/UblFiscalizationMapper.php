@@ -271,6 +271,7 @@ final class UblFiscalizationMapper
         if ($xp->query('//cac:TaxCategory[normalize-space(cbc:ID)="K" or normalize-space(cbc:ID)="G"] | //cac:ClassifiedTaxCategory[normalize-space(cbc:ID)="K" or normalize-space(cbc:ID)="G"]')->length!==0) {
             throw new RuntimeException('K/G je UBL-only profil; F2 identifikacija stranih stranaka još nije verificirana.');
         }
+        $issueDate=self::value($xp,$root,'cbc:IssueDate');
         $report=$out->namespaceURI===self::REPORT_NS;
         if (!in_array($type,['Invoice','CreditNote'],true)
             || self::value($xp,$root,'cbc:'.$type.'TypeCode') !== ($type==='Invoice'?'380':'381')
@@ -498,7 +499,12 @@ final class UblFiscalizationMapper
                 throw new RuntimeException('Očekuje se KPD klasifikacija.');
             }
             $class=self::add($target,'ArtiklIdentifikatorKlasifikacija');
-            self::add($class,'identifikatorKlasifikacije',$code->textContent);
+            try {
+                $kpd=HrKpd::validate($code->textContent,$issueDate);
+            } catch (\InvalidArgumentException $e) {
+                throw new RuntimeException('Neispravna KPD oznaka za datum izdavanja dokumenta.',0,$e);
+            }
+            self::add($class,'identifikatorKlasifikacije',$kpd);
             self::add($class,'identifikatorSheme','CG');
             // The final group base may be smaller than its line total due to discounts.
             $prior=$lines[$group]??0;

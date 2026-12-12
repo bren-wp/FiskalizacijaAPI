@@ -838,4 +838,23 @@ final class UblDocumentBuilderTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $builder->buildInvoice($data);
     }
+
+    public function testKpdTransitionRejectsInvalidCodeBeforeSchematron(): void
+    {
+        $builder=new UblDocumentBuilder(new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar'));
+        foreach ([['2026-12-31','06.10.10'],['2027-01-01','06.10.11'],['2027-01-01','01.1'],['2027-02-29','01.11.11']] as [$date,$code]) {
+            foreach (['buildInvoice','buildCreditNote'] as $method) {
+                $data=$this->data();
+                $data['issueDate']=$date;
+                $data['dueDate']='2027-03-31';
+                $data['lines'][0]['kpd']=$code;
+                try {
+                    $builder->$method($data);
+                    self::fail('Neispravan KPD mora biti odbijen.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertStringContainsString('KPD',$e->getMessage());
+                }
+            }
+        }
+    }
 }

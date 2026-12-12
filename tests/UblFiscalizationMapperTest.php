@@ -464,4 +464,20 @@ final class UblFiscalizationMapperTest extends TestCase
         self::assertSame('8.29',$xp->evaluate('string((//f:iznosSPdv)[1])'));
         self::assertSame('TEST-0',$xp->evaluate('string(//f:PrethodniRacun/f:brojDokumenta)'));
     }
+
+    public function testKpdTransitionRejectsPrematureCodeInImportedUbl(): void
+    {
+        $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
+        $xml=(new UblDocumentBuilder($validator))->buildInvoice($this->data());
+        $xml=str_replace('>01.11.11</cbc:ItemClassificationCode>','>06.10.10</cbc:ItemClassificationCode>',$xml);
+        self::assertStringContainsString('>06.10.10</cbc:ItemClassificationCode>',$xml);
+        $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
+        $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
+        $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
+        self::assertTrue(openssl_x509_export($cert,$pem));
+        $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('KPD');
+        $mapper->prepare([$xml],'I','kpd-invalid',false,$key,$pem);
+    }
 }
