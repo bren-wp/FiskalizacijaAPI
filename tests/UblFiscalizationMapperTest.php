@@ -465,19 +465,40 @@ final class UblFiscalizationMapperTest extends TestCase
         self::assertSame('TEST-0',$xp->evaluate('string(//f:PrethodniRacun/f:brojDokumenta)'));
     }
 
-    public function testKpdTransitionRejectsPrematureCodeInImportedUbl(): void
+    /** @dataProvider invalidImportedKpdCases */
+    public function testKpdTransitionRejectsInvalidCodeInImportedUbl(string $issueDate,string $code,string $expectedMessage,bool $localGuard): void
     {
         $validator=new HrSchematronValidator('/usr/bin/java','/usr/share/java/Saxon-HE.jar');
-        $xml=(new UblDocumentBuilder($validator))->buildInvoice($this->data());
-        $xml=str_replace('>01.11.11</cbc:ItemClassificationCode>','>06.10.10</cbc:ItemClassificationCode>',$xml);
-        self::assertStringContainsString('>06.10.10</cbc:ItemClassificationCode>',$xml);
+        $data=$this->data();
+        $data['issueDate']=$issueDate;
+        $data['dueDate']='2027-01-31';
+        $xml=(new UblDocumentBuilder($validator))->buildInvoice($data);
+        $xml=str_replace('>01.11.11</cbc:ItemClassificationCode>','>'.$code.'</cbc:ItemClassificationCode>',$xml,$replaced);
+        self::assertSame(1,$replaced);
         $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
         $csr=openssl_csr_new(['commonName'=>'Brendigo offline test'],$key,['digest_alg'=>'sha256']);
         $cert=openssl_csr_sign($csr,null,$key,1,['digest_alg'=>'sha256']);
         self::assertTrue(openssl_x509_export($cert,$pem));
         $mapper=new \Brendigo\Fiskalizacija\UblFiscalizationMapper($validator);
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('KPD');
-        $mapper->prepare([$xml],'I','kpd-invalid',false,$key,$pem);
+        try {
+            $mapper->prepare([$xml],'I','kpd-invalid',false,$key,$pem);
+            self::fail('Neispravan KPD mora biti odbijen prije potpisivanja.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString($expectedMessage,$e->getMessage());
+            if ($localGuard) {
+                self::assertInstanceOf(InvalidArgumentException::class,$e->getPrevious());
+                self::assertStringContainsString('brisana je',$e->getPrevious()->getMessage());
+            }
+        }
+    }
+
+    public static function invalidImportedKpdCases(): array
+    {
+        return [
+            // The pinned official catalogue rejects newly introduced codes first.
+            'premature code rejected by Schematron'=>['2026-12-31','06.10.10','HR-BR-CL-2',false],
+            // The pinned catalogue still contains this code; the dated local guard must reject it.
+            'removed code rejected by local transition guard'=>['2027-01-01','06.10.11','Neispravna KPD oznaka za datum izdavanja dokumenta.',true],
+        ];
     }
 }
