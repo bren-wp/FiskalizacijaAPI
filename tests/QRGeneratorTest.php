@@ -50,12 +50,28 @@ final class QRGeneratorTest extends TestCase
             self::assertNotFalse($image);
             self::assertSame(imagesx($image),imagesy($image));
             self::assertGreaterThanOrEqual(300,imagesx($image));
-            for ($i=0;$i<30;$i++) {
-                foreach ([[0,$i],[$i,0],[imagesx($image)-1,$i],[$i,imagesy($image)-1]] as [$x,$y]) {
-                    $rgb=imagecolorsforindex($image,imagecolorat($image,$x,$y));
-                    self::assertSame([255,255,255],[$rgb['red'],$rgb['green'],$rgb['blue']]);
+            self::assertTrue(imageistruecolor($image));
+            $size=imagesx($image);
+            $blackPixels=0;
+            $unexpectedPixels=0;
+            $nonWhiteMarginPixels=0;
+            // Check every pixel, including all four full 30 px quiet-zone bands.
+            for ($y=0;$y<$size;$y++) {
+                for ($x=0;$x<$size;$x++) {
+                    $pixel=imagecolorat($image,$x,$y);
+                    if ($pixel===0x000000) {
+                        $blackPixels++;
+                    } elseif ($pixel!==0xffffff) {
+                        $unexpectedPixels++;
+                    }
+                    if (($x<30 || $y<30 || $x>=$size-30 || $y>=$size-30) && $pixel!==0xffffff) {
+                        $nonWhiteMarginPixels++;
+                    }
                 }
             }
+            self::assertSame(0,$unexpectedPixels,'QR PNG mora sadržavati samo neprozirnu crnu i bijelu.');
+            self::assertSame(0,$nonWhiteMarginPixels,'Cijeli zaštitni rub QR koda mora biti bijel.');
+            self::assertGreaterThan(0,$blackPixels,'QR PNG mora sadržavati crne module.');
         }
     }
 }

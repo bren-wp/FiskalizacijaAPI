@@ -60,6 +60,8 @@ class QRGenerator
         // Model 2, smallest version for ECC L; 30 px margin around a 240 px symbol.
         // Printing at >= 20 mm symbol width with proportional margin is the caller's duty.
         $qrCode=new QrCode($this->url,new Encoding('UTF-8'),ErrorCorrectionLevel::Low,240,30);
-        return (new PngWriter())->write($qrCode)->getDataUri();
+        // Endroid 6 defaults to GD palette quantization, which can alter even pure white.
+        // Endroid 5 already writes truecolor PNG and ignores this writer option.
+        return (new PngWriter())->write($qrCode, null, null, ['number_of_colors' => null])->getDataUri();
     }
 }
