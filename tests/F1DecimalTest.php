@@ -97,7 +97,7 @@ final class F1DecimalTest extends TestCase
         $amount='999999999999999.99';
         $bill->setIznosUkupno($amount);
         $zki=$bill->generirajZastKod($key,$bill->getOib(),$bill->getDatVrijeme(),'1','TEST','1',$bill->getIznosUkupno());
-        self::assertTrue(openssl_sign('11111111119'.'09.12.2026 12:00:00'.'1'.'TEST'.'1'.$amount,$sig,$key,OPENSSL_ALGO_SHA256));
+        self::assertTrue(openssl_sign('11111111119'.'09.12.2026 12:00:00'.'1'.'TEST'.'1'.$amount,$sig,$key,OPENSSL_ALGO_SHA1));
         self::assertSame(md5($sig),$zki);
         $request=new RacunZahtjev();
         $request->setRacun($bill);
